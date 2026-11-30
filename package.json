@@ -1,0 +1,14 @@
+{
+  "name": "english-shelf",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Обычные HTML/CSS/JS для GitHub Pages; npm нужен только для тестов",
+  "scripts": {
+    "test": "node tests/jsdom-word-sheet.test.js && node --test tests/storage.test.cjs tests/import.test.mjs",
+    "test:screenshot": "node tests/screenshot.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^27.2.0",
+    "playwright": "^1.56.1"
+  }
+}

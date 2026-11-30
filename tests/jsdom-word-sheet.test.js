@@ -1,0 +1,184 @@
+const {JSDOM}=require('jsdom');
+const fs=require('node:fs'),path=require('node:path');
+const {TextEncoder,TextDecoder}=require('node:util');
+const {webcrypto}=require('node:crypto');
+const root=path.resolve(__dirname,'..');
+let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+html=html.replace(/<script src="([^"]+)"><\/script>/g,(_,p)=>'<script>'+fs.readFileSync(path.join(root,p),'utf8')+'</script>');
+const fixture={id:'t01',title:'Проверка',order:1,glossary:{'look up':{kind:'phrasal',ru:'гл. найти в словаре'}},questions:[{kind:'Вопрос',q:'Who took a key?'}],paragraphs:[
+  'Mary looked at the garden. She had taken a key and it got dark. He was bored, it was boring. A xyzzq word.',
+  'He shut the door at once. She {{looked|look up|p1}} a word {{up|look up|p1}}.',
+  'He {{looked|look up|p1}} her number {{up|look up|p1}}.'
+]};
+const files={
+  'texts/index.json':[{id:'t01',title:'Проверка',order:1},{id:'t02',title:'Часть 2',order:2}],
+  'texts/t01.json':fixture,'texts/t02.json':{id:'t02',title:'Часть 2',paragraphs:['A second text.'],questions:[],glossary:{}},
+  'marks.json':{words:{taken:{s:'passive',t:1,text:'x',ms:{'гл. брать, взять':'known'},fs:{took:'unknown'}}}},
+  'state/pos.json':null,'translations.json':{}
+};
+const writes=[],reads=[];let geminiCalls=0,lastGemini=null,failGemini=false;
+function response(data,status=200){return {ok:status>=200&&status<300,status,json:async()=>data,text:async()=>JSON.stringify(data)}}
+function pendingPath(p){const op=JSON.parse(dom.window.localStorage.getItem('englishShelf.outbox.v1:tester%2Fenglish-shelf-data%2Fmain')||'{}')[p];return op?.data||{}}
+const domOptions={url:'https://tester.github.io/english-shelf/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
+  w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.AbortController=AbortController;
+  Object.defineProperty(w,'crypto',{value:webcrypto});
+  w.scrollTo=()=>{};w.HTMLMediaElement.prototype.play=function(){w.__played=(w.__played||0)+1;return Promise.resolve()};w.HTMLMediaElement.prototype.pause=()=>{};
+  w.localStorage.setItem('englishShelf.config.v1',JSON.stringify({owner:'tester',token:'fake-github',geminiKey:'fake-gemini',repo:'english-shelf-data',branch:'main',model:'gemini-test-flash'}));
+  const set=w.Storage.prototype.setItem;let revision=null;
+  w.Storage.prototype.setItem=function(k,v){set.call(this,k,v);if(k.startsWith('englishShelf.outbox.v1:')){const p=JSON.parse(v)['marks.json'];if(p&&p.rev!==revision){revision=p.rev;writes.push(['set','marks/all',JSON.parse(JSON.stringify(p.data))])}}};
+  w.fetch=async(url,init={})=>{
+    if(url.includes('generativelanguage.googleapis.com')){geminiCalls++;const req=JSON.parse(init.body);lastGemini=JSON.parse(req.contents[0].parts[0].text.slice(req.contents[0].parts[0].text.indexOf('{"input"')));if(failGemini)return response({},429);return response({candidates:[{content:{parts:[{text:JSON.stringify({translation:'Перевод: '+lastGemini.input,notes:'Пояснение по контексту'})}]}}]});}
+    if(!url.includes('/contents/'))return response({private:true});
+    const p=decodeURIComponent(url.split('/contents/')[1].split('?')[0]);
+    if(init.method==='PUT'){files[p]=JSON.parse(Buffer.from(JSON.parse(init.body).content,'base64').toString('utf8'));return response({content:{sha:'next'}})}
+    reads.push(p);if(!(p in files))return response({},404);
+    return response({sha:'sha-'+p,content:Buffer.from(JSON.stringify(files[p])).toString('base64')});
+  };
+}};
+const dom=new JSDOM(html,domOptions);
+const w=dom.window, d=w.document, $=id=>d.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let checks=0;
+const ok=(c,m)=>{checks++;console.log((c?'PASS ':'FAIL ')+m); if(!c)process.exitCode=1};
+const word=t=>[...d.querySelectorAll('#body .w')].find(e=>e.textContent===t);
+const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));
+const lastWrite=()=>writes[writes.length-1];
+(async()=>{
+  await sleep(300);
+  ok(!!word('looked'),'текст отрисован');
+  // 1 looked -> look
+  click(word('looked')); ok(!$('sheet').hidden&&!$('scrim').hidden,'окно и затемнение открыты');
+  ok($('sWord').textContent==='looked → look','заголовок looked → look: '+$('sWord').textContent);
+  ok(d.querySelectorAll('#sMeans .mean').length===4,'look: 4 строки = '+d.querySelectorAll('#sMeans .mean').length);
+  ok([...d.querySelectorAll('#sMeans .pos')].map(e=>e.textContent).join(',')==='гл,гл,сущ,сущ','бейджи частей речи');
+  ok(d.querySelector('#sMeans .ex')&&d.querySelector('#sMeans .ex').textContent==='you look tired','пример отдельной строкой');
+  ok(!d.querySelector('#sMeans .mean.on'),'первое значение не выбрано автоматически');
+  ok($('sHint').hidden,'подсказки нет без выбора');
+  // close without selection -> no write
+  let n=writes.length; click($('bClose')); await sleep(250); ok($('sheet').hidden&&$('scrim').hidden,'«Закрыть» закрывает'); ok(writes.length===n,'закрытие без выбора не пишет отметку');
+  // 2 taken
+  click(word('taken')); ok($('sWord').textContent==='taken','заголовок taken');
+  const fr=[...d.querySelectorAll('#sForms .frm')]; ok(fr.map(e=>e.textContent).join('|')==='take|took|taken','формы take · took · taken');
+  ok(fr[2].classList.contains('open')&&!fr[0].classList.contains('open'),'форма из текста выделена');
+  ok(fr[1].querySelector('.sd.bg-unknown'),'сохранённый статус формы took виден');
+  ok(d.querySelectorAll('#sMeans .mean').length===4,'take: 4 значения');
+  ok(d.querySelector('#sMeans .mst.st-known'),'сохранённый статус значения виден');
+  click(fr[0]); click(fr[1]); ok(fr[0].classList.contains('on')&&fr[1].classList.contains('on'),'две формы выбраны');
+  click(fr[0]); ok(!fr[0].classList.contains('on'),'повторное нажатие снимает форму');
+  const ms=[...d.querySelectorAll('#sMeans .mean')]; click(ms[1]); click(ms[2]);
+  ok(ms[1].classList.contains('on')&&ms[2].classList.contains('on')&&!ms[0].classList.contains('on'),'два значения выбраны отдельно');
+  ok(!$('sHint').hidden,'подсказка появилась при выборе');
+  // info open/close keeps selection
+  click($('bInfo')); ok(!$('sInfo').hidden,'справка открыта'); ok(/общего словаря/.test($('sKind').textContent)&&/Голос/.test($('sDiag').textContent),'в справке источник и голос: '+$('sKind').textContent+' / '+$('sDiag').textContent);
+  ok(/вроде знаю/.test($('sCur').textContent),'текущий статус в справке');
+  click($('bInfoBack')); ok($('sInfo').hidden&&ms[1].classList.contains('on')&&!$('sheet').hidden,'справка закрылась, выбор цел');
+  // say
+  w.__played=0; click($('bSay')); await sleep(10); ok(w.__played===1,'озвучка: встроенная запись проиграна');
+  // status -> passive
+  n=writes.length; click($('bPas')); await sleep(50);
+  ok($('sheet').hidden,'статус закрывает окно');
+  const wr=lastWrite(); const e=wr&&wr[2].words&&wr[2].words.taken;
+  ok(writes.length===n+1&&e&&e.s==='passive','записано passive (одна запись)');
+  ok(e&&e.m==='гл. отвести, отвезти (take her home) | гл. занимать (о времени: it takes an hour)','m = выбранные значения, ключи прежние: '+(e&&e.m));
+  ok(e&&e.f==='took'&&e.fs.took==='passive','f/fs: '+JSON.stringify(e&&e.fs));
+  ok(e&&e.ms['гл. брать, взять']==='known','старые ms сохранены');
+  ok(e&&/taken a key/.test(e.ctx),'контекст: '+(e&&e.ctx));
+  // 3 close with selection -> unknown once (scrim)
+  click(word('looked')); click(d.querySelectorAll('#sMeans .mean')[0]); n=writes.length;
+  click($('scrim')); await sleep(250);
+  ok($('sheet').hidden,'тап по затемнению закрывает'); ok(writes.length===n+1&&lastWrite()[2].words.look.s==='unknown','незавершённый выбор → unknown');
+  // scrim click does not open a word: scrim is outside #body
+  ok(!$('scrim').closest('#body'),'затемнение вне текста — слово под пальцем не откроется');
+  // 4 reset after selection
+  click(word('looked')); click(d.querySelectorAll('#sMeans .mean')[1]); n=writes.length;
+  click($('bInfo')); click($('bReset')); await sleep(250);
+  ok($('sheet').hidden&&writes.length===n+1,'сброс: ровно одна запись'); ok(lastWrite()[2].words.look.s==='none','сброс = none, unknown поверх не записан');
+  // reset after form selection
+  click(word('taken')); click(d.querySelectorAll('#sForms .frm')[0]); n=writes.length; click($('bReset')); await sleep(250);
+  ok(writes.length===n+1&&lastWrite()[2].words.taken.s==='none','сброс после выбора формы = none');
+  // 5 bored
+  click(word('bored')); ok($('sAdj').hidden===false&&$('adjB').hidden,'bored: пояснение свернуто');
+  ok(/bored ↔ boring · в чём разница/.test($('adjT').textContent),'строка: '+$('adjT').textContent);
+  click($('adjT')); ok(!$('adjB').hidden&&/to bore/.test($('adjB').textContent)&&/чувствует/.test($('adjB').textContent),'раскрыто: '+$('adjB').textContent.slice(0,80));
+  ok($('adjB').closest('#sMid'),'пояснение в прокручиваемой области');
+  click($('bClose')); await sleep(250);
+  // 6 one translation / none
+  click(word('garden')); ok($('sMeans').hidden&&!$('sTr').hidden&&/сад, огород/.test($('sTr').textContent),'одно значение — строка перевода');
+  click($('bClose')); await sleep(250);
+  click(word('xyzzq')); ok(/Перевода пока нет/.test($('sTr').textContent),'без перевода — сообщение'); 
+  // no-voice word: say -> phone tts fallback; with no TTS -> visible error
+  click($('bSay')); ok(!$('sErr').hidden&&/недоступна/.test($('sErr').textContent),'ошибка озвучки видна на основном экране');
+  click($('bClose')); await sleep(250);
+  // long list: got -> get
+  click(word('got')); const nm=d.querySelectorAll('#sMeans .mean').length; ok(nm>=4,'длинный список get: '+nm+' строк в прокручиваемой области #sMid');
+  ok($('bClose').closest('.sh-bot')&&!$('bClose').closest('#sMid'),'кнопки внизу вне прокрутки');
+  // swipe down short -> stays; long -> closes; meanings selected -> unknown
+  click(d.querySelectorAll('#sMeans .mean')[0]); n=writes.length;
+  const top=$('sTop'); const T='ontouchstart' in w; console.log('touch path:',T); const MAP={pointerdown:'touchstart',pointermove:'touchmove',pointerup:'touchend'}; const P=(t,y)=>{const ev=new w.Event(T?MAP[t]:t,{bubbles:true,cancelable:true}); ev.clientY=y; if(T&&t!=='pointerup')ev.touches=[{clientY:y}]; ev.button=0; ev.pointerId=1; top.dispatchEvent(ev)};
+  top.setPointerCapture=()=>{};
+  P('pointerdown',100); P('pointermove',106); P('pointerup',106); await sleep(250); ok(!$('sheet').hidden,'короткое движение не закрывает');
+  P('pointerdown',100); P('pointermove',130); P('pointermove',180); P('pointermove',230); P('pointerup',230); await sleep(300);
+  ok($('sheet').hidden,'свайп вниз закрывает'); ok(writes.length===n+1&&lastWrite()[2].words.got.s==='unknown','свайп: тот же механизм (unknown при выборе)');
+  // status after status: no double write
+  click(word('garden')); n=writes.length; click($('bKnow')); await sleep(250); ok(writes.length===n+1&&lastWrite()[2].words.garden.s==='known','Знаю → одна запись known');
+  // 4 buttons
+  ok(['bKnow','bAct','bPas','bDk'].map(i=>$(i).textContent).join('|')==='Знаю|Знаю пассивно|Вроде знаю|Не знаю','сетка статусов');
+  click(word('garden')); ok($('bKnow').classList.contains('cur'),'текущий статус подсвечен на кнопке'); click($('bClose')); await sleep(250);
+  // Новые сценарии — только синтетические данные.
+  click(word('shut')); ok(/shut · shut · shut/.test($('sForms').textContent),'три одинаковые формы показаны');
+  ok(/все три формы одинаковые/.test($('sForms').textContent)&&!d.querySelector('#sForms .frm'),'одинаковые формы без выбора');
+  ok(/гл/.test($('sTr').textContent),'shut: глагольная метка');click($('bClose'));await sleep(250);
+  const grouped=[...d.querySelectorAll('#body [data-grp="p1"]')];
+  ok(grouped.length===4,'два независимых фразовых глагола с одинаковым p1');
+  ok(grouped.every(e=>e.classList.contains('linked'))&&grouped[0].style.getPropertyValue('--group-color')===grouped[1].style.getPropertyValue('--group-color'),'части связаны одним цветом');
+  click(grouped[0]);ok(d.querySelectorAll('.w.sel').length===2,'p1 связан только внутри своего абзаца');
+  ok(/найти в словаре/.test($('sTr').textContent),'glossary важнее общего словаря');click($('bClose'));await sleep(250);
+  click(word('garden'));click($('translateSentence'));await sleep(100);
+  ok(/Перевод/.test($('translationResult').textContent),'перевод предложения показан');
+  ok(geminiCalls===1&&lastGemini.input==='Mary looked at the garden.','переводится всё предложение');
+  click($('translateSentence'));await sleep(100);ok(geminiCalls===1,'кэш не делает повторный запрос');
+  ok(Object.keys(pendingPath('translations.json')).length===1,'кэш переводов в долговечной очереди');click($('bClose'));await sleep(250);
+  click(word('at')); // первое at в Mary looked at ...
+  click($('bClose'));await sleep(250);
+  const at=[...d.querySelectorAll('#body .w')].find(e=>e.textContent==='at'&&e.closest('p').textContent.includes('once'));
+  click(at);click($('selectPhrase'));ok($('sheet').hidden&&!$('phraseBanner').hidden,'режим выбора последнего слова');
+  click(word('once'));await sleep(100);ok($('sWord').textContent==='at once'&&/Перевод/.test($('translationResult').textContent),'фраза открылась и перевелась');
+  click($('bDk'));const phrase=lastWrite()[2].words['at once'];
+  ok(phrase.kind==='phrase'&&phrase.s==='unknown'&&phrase.text==='t01'&&/at once/.test(phrase.ctx),'фраза сохраняется с kind/ctx/text');
+  const linked=[...d.querySelectorAll('[data-phrase="at once"]')];ok(linked.length===2&&linked.every(e=>e.classList.contains('s-unknown')),'сохранённая фраза подсвечена как целое');
+  const calls=geminiCalls;click(linked[1]);await sleep(100);ok($('sWord').textContent==='at once'&&geminiCalls===calls,'нажатие любой части открывает фразу из кэша');
+  click($('bReset'));ok(lastWrite()[2].words['at once'].s==='none'&&!d.querySelector('[data-phrase="at once"]'),'удаление отметки фразы = none');
+  failGemini=true;click(word('xyzzq'));click($('translateSentence'));await sleep(100);ok(/Лимит Gemini/.test($('translationResult').textContent)&&!$('sheet').hidden,'лимит Gemini не закрывает окно');click($('bClose'));await sleep(250);failGemini=false;
+  // Переполнение localStorage не должно незаметно закрыть несохранённый выбор.
+  const normalSet=w.Storage.prototype.setItem;
+  w.Storage.prototype.setItem=function(k,v){if(k.startsWith('englishShelf.outbox.v1:'))throw new Error('quota');return normalSet.call(this,k,v)};
+  click(word('looked'));click(d.querySelector('#sMeans .mean'));click($('bClose'));await sleep(250);
+  ok(!$('sheet').hidden&&!!d.querySelector('#sMeans .mean.on')&&!$('sErr').hidden,'quota: окно, выбор и ошибка остаются видимыми');
+  w.Storage.prototype.setItem=normalSet;click($('bClose'));await sleep(250);
+  ok($('sheet').hidden&&lastWrite()[2].words.look.s==='unknown'&&!!lastWrite()[2].words.look.m,'quota: повторное закрытие сохраняет выбранное значение');
+  click(word('taken'));click(d.querySelector('#sForms .frm'));
+  w.Storage.prototype.setItem=function(k,v){if(k.startsWith('englishShelf.outbox.v1:'))throw new Error('quota');return normalSet.call(this,k,v)};
+  click($('bReset'));ok(!$('sheet').hidden,'quota: неудачный сброс оставляет окно открытым');
+  w.Storage.prototype.setItem=normalSet;click($('bClose'));await sleep(250);
+  ok(lastWrite()[2].words.taken.s==='none','quota: повтор после сброса сохраняет none без unknown поверх');
+  $('q0').value='Mary';click($('saveAns'));await sleep(100);
+  ok(pendingPath('answers/t01.json').answers[0]==='Mary'&&pendingPath('texts/index.json')[0].read,'ответ и флаг прочтения атомарно в очереди');
+  ok([...$('textPick').options].find(o=>o.value==='t01').textContent.startsWith('✓'),'прочитанный текст виден в списке без загрузки всех ответов');
+  ok(!reads.includes('texts/t02.json'),'тексты загружаются по одному');
+  ok(/Часть 1 из 2/.test($('title').textContent)&&!!$('nextBtn'),'навигация частей сохранена');
+  click($('nextBtn'));await sleep(150);ok(reads.includes('texts/t02.json')&&/Книга дочитана/.test($('nextNav').textContent),'следующая часть загружается по нажатию');
+  ok(reads.every(p=>!p.includes('audio/')),'нет массовой загрузки голоса');
+  // Отдельная сессия с действительно пустым начальным index.
+  dom.window.close();files['texts/index.json']=[];files['state/pos.json']=null;
+  const emptyDom=new JSDOM(html,domOptions);await sleep(100);const ed=emptyDom.window.document;
+  ok(ed.querySelectorAll('#body .w').length===0,'первоначальная библиотека действительно пуста');
+  ed.getElementById('newTitle').value='Первый свой текст';ed.getElementById('newBody').value='First paragraph.\n\nSecond paragraph.';ed.getElementById('addText').click();await sleep(100);
+  const localQueue=()=>JSON.parse(emptyDom.window.localStorage.getItem('englishShelf.outbox.v1:tester%2Fenglish-shelf-data%2Fmain')||'{}');
+  ok(!!localQueue()['state/pos.json']?.data.text,'добавление первого своего текста сразу сохраняет позицию');
+  const paragraphs=[...ed.querySelectorAll('#body article > p')];paragraphs.forEach((p,i)=>p.getBoundingClientRect=()=>({bottom:i===0?-10:150,top:100}));
+  emptyDom.window.dispatchEvent(new emptyDom.window.Event('scroll'));await sleep(1300);
+  ok(localQueue()['state/pos.json']?.data.para===1,'после пустого старта scroll сохраняет новый абзац');emptyDom.window.close();
+  console.log('Word sheet checks:',checks,'; local mutations:',writes.length);
+  dom.window.close();
+  process.exit(process.exitCode||0);
+})().catch(e=>{console.error(e);dom.window.close();process.exit(1)});

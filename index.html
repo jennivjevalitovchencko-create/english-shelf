@@ -1,0 +1,259 @@
+<!doctype html><html lang="ru" data-theme="dark"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><meta name="theme-color" content="#14181F"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"></head><body>
+<title>English Shelf</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="extras.css">
+<style>
+/* Layout: one reading column, sticky status bar, bottom sheet for word actions */
+:root{
+  --bg:#F2F4F6; --paper:#FFFFFF; --fg:#1D2430; --muted:#5E6878; --line:#D9DEE6;
+  --accent:#2F4B8F; --accent-fg:#FFFFFF;
+  --learn:#F7DE93; --learn-soft:#FBF0CC; --new:#2F6FD0; --unknown:#F5BDB5; --known:#3E8A5B; --passive:#CFDDF5; --act:#8A4FD8;
+  --serif:"Literata", Georgia, "Times New Roman", serif;
+  --sans:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14181F; --paper:#1C222B; --fg:#E6EAF0; --muted:#9AA4B4; --line:#2E3643;
+  --accent:#8FA9E8; --accent-fg:#10151D;
+  --learn:#6B5520; --learn-soft:#3A3120; --new:#7FAAF0; --unknown:#7A3A33; --known:#7CC797; --passive:#2E4570; --act:#C39BFF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14181F; --paper:#1C222B; --fg:#E6EAF0; --muted:#9AA4B4; --line:#2E3643;
+  --accent:#8FA9E8; --accent-fg:#10151D;
+  --learn:#6B5520; --learn-soft:#3A3120; --new:#7FAAF0; --unknown:#7A3A33; --known:#7CC797; --passive:#2E4570; --act:#C39BFF; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:680px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 120px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+select,button,textarea{font:inherit;color:inherit}
+select{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+h1{font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.2;margin:0;text-wrap:balance}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:22px;height:14px;border-radius:3px}
+.sw.l{background:var(--learn)} .sw.n{border-bottom:2px dotted var(--new);border-radius:0;height:10px} .sw.u{background:var(--unknown)} .sw.p{background:var(--passive)} .sw.a{border-bottom:2px dotted var(--act);border-radius:0;height:10px}
+.stats{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.stats b{font-weight:600}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+article{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px 18px;font-family:var(--serif);font-size:19px;line-height:1.75}
+article p{margin:0 0 1em}
+article p:last-child{margin:0}
+.w{cursor:pointer;border-radius:3px;padding:0 1px;-webkit-tap-highlight-color:transparent}
+.w:hover{outline:1px solid var(--line)}
+.w:focus-visible{outline:2px solid var(--accent)}
+.g-learning{background:var(--learn)}
+.g-new{border-bottom:2px dotted var(--new)}
+.g-phrasal{border-bottom:1px solid var(--muted)}
+.audiobar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.say{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-right:6px;vertical-align:-6px;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--accent);cursor:pointer;padding:0}
+.say svg{width:14px;height:14px;fill:currentColor}
+.say:focus-visible{outline:2px solid var(--accent)}
+.s-unknown{background:var(--unknown)}
+.s-passive{background:var(--passive)}
+.s-active{border-bottom:2px dotted var(--act)!important;padding-bottom:1px}
+.btn.act{border-color:var(--act)}
+.g-learning.s-known{background:var(--learn-soft)}
+.s-known.g-new{border-bottom-color:var(--known)}
+.w.sel{outline:2px solid var(--accent)}
+.actions{display:flex;flex-direction:column;gap:8px}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:500}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.note{font-size:13px;color:var(--muted)}
+section.q{display:flex;flex-direction:column;gap:14px}
+h2{font-family:var(--serif);font-size:20px;margin:0}
+.qitem{display:flex;flex-direction:column;gap:6px}
+.qitem label{font-weight:500}
+.qkind{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:56px;resize:vertical;width:100%;box-sizing:border-box}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+/* ---- Word sheet (bottom sheet, v2 27.11.2026) ---- */
+:root{--c-known:#2f8a55;--c-act:#7a45c8;--c-pas:#3f67b5;--c-unk:#c2463f;--sel-bg:rgba(122,69,200,.12);--sel-fg:#7a45c8;--close-bg:#E4E8EE}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c-known:#5fcf8f;--c-act:#b58cff;--c-pas:#7f9bd6;--c-unk:#e06c6c;--sel-bg:rgba(155,135,217,.20);--sel-fg:#c9b8ff;--close-bg:#2A3240}}
+:root[data-theme="dark"]{--c-known:#5fcf8f;--c-act:#b58cff;--c-pas:#7f9bd6;--c-unk:#e06c6c;--sel-bg:rgba(155,135,217,.20);--sel-fg:#c9b8ff;--close-bg:#2A3240}
+.scrim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.42);-webkit-tap-highlight-color:transparent;touch-action:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.28);
+  max-height:min(calc(100vh - 56px),max(56vh,480px));display:flex;flex-direction:column;overflow:hidden;
+  padding:0 max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));animation:shUp .2s ease-out}
+@supports (height:100dvh){.sheet{max-height:min(calc(100dvh - 56px),max(56dvh,480px))}}
+@keyframes shUp{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.sheet-in{max-width:680px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.sh-top{flex:none;touch-action:none;padding-top:8px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--muted);opacity:.5;margin:0 auto 6px}
+.sh-head{display:flex;align-items:center;gap:6px;min-height:52px}
+.sheet .word{font-family:var(--serif);font-size:24px;font-weight:600;line-height:1.2;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.ico{flex:none;width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--fg);border-radius:12px;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ico:active{background:var(--sel-bg)}
+.ico:focus-visible{outline:2px solid var(--accent)}
+.ico svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ico.info svg{width:22px;height:22px}
+.ico.info{margin-left:2px}
+.forms{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:0 0 6px;font-size:16px}
+.forms .dot{color:var(--muted);padding:0 2px}
+.frm{position:relative;min-height:40px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;-webkit-tap-highlight-color:transparent}
+.frm.open{border-color:var(--accent);color:var(--accent);font-weight:600}
+.frm.on{background:var(--sel-bg);border-color:var(--sel-fg);color:var(--fg)}
+.frm.on::after{content:"✓";color:var(--sel-fg);font-weight:700;font-size:14px}
+.frm .sd{width:8px;height:8px;border-radius:50%;flex:none}
+.sh-mid{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}
+.sheet .tr{font-size:16px;line-height:1.45;padding:6px 0 8px}
+.sheet .tr .ex{font-size:14px;color:var(--muted);font-style:italic;margin-top:2px}
+.pos{display:inline-block;flex:none;font-size:11px;font-weight:700;letter-spacing:.03em;padding:1px 6px;border-radius:6px;border:1px solid currentColor;font-style:normal;line-height:1.5;vertical-align:2px}
+.mean{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font:inherit;padding:10px 8px;min-height:48px;cursor:pointer;border-radius:0;-webkit-tap-highlight-color:transparent}
+.mean:last-child{border-bottom:0}
+.mean .pos{margin-top:3px}
+.mean .mt{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.mean .tx{font-size:16px;line-height:1.4}
+.mean .ex{font-size:14px;line-height:1.35;color:var(--muted);font-style:italic;margin-top:2px}
+.mean .nt{font-size:13px;color:var(--muted)}
+.mean .chk{flex:none;width:22px;color:var(--sel-fg);font-weight:700;font-size:18px;line-height:1.3;visibility:hidden}
+.mean.on{background:var(--sel-bg);border-radius:10px;border-bottom-color:transparent}
+.mean.on .chk{visibility:visible}
+.mst{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:6px;border:1px solid currentColor;margin-left:6px;font-style:normal;white-space:nowrap;vertical-align:1px}
+.st-known{color:var(--c-known)} .st-active{color:var(--c-act)} .st-passive{color:var(--c-pas)} .st-unknown{color:var(--c-unk)}
+.bg-known{background:var(--c-known)} .bg-active{background:var(--c-act)} .bg-passive{background:var(--c-pas)} .bg-unknown{background:var(--c-unk)}
+.adjline{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;border:0;background:transparent;color:var(--accent);font:inherit;font-size:15px;text-align:left;padding:4px 0;cursor:pointer}
+.adjline b{color:var(--fg)}
+.adjbox{font-size:15px;line-height:1.5;padding:2px 0 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.sh-bot{flex:none;padding-top:8px;display:flex;flex-direction:column;gap:8px}
+.sh-err{font-size:14px;color:var(--c-unk)}
+.sh-hint{font-size:13px;color:var(--muted)}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sbtn{min-height:46px;padding:8px 10px;border-radius:12px;border:1.5px solid;background:transparent;color:var(--fg);font:inherit;font-size:16px;font-weight:500;line-height:1.25;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sbtn.know{border-color:var(--c-known);background:color-mix(in srgb,var(--c-known) 12%,transparent)}
+.sbtn.act{border-color:var(--c-act);background:color-mix(in srgb,var(--c-act) 10%,transparent)}
+.sbtn.pas{border-color:var(--c-pas);background:color-mix(in srgb,var(--c-pas) 10%,transparent)}
+.sbtn.dk{border-color:var(--c-unk);background:color-mix(in srgb,var(--c-unk) 12%,transparent)}
+.sbtn.know.cur{box-shadow:inset 0 0 0 2px var(--c-known)}.sbtn.act.cur{box-shadow:inset 0 0 0 2px var(--c-act)}.sbtn.pas.cur{box-shadow:inset 0 0 0 2px var(--c-pas)}.sbtn.dk.cur{box-shadow:inset 0 0 0 2px var(--c-unk)}
+.sbtn:focus-visible,.bclose:focus-visible,.mean:focus-visible,.frm:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bclose{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--close-bg);color:var(--fg);font:inherit;font-size:17px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sinfo{position:absolute;inset:0;z-index:2;background:var(--paper);border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding:8px max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.sinfo-in{max-width:680px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.sinfo-h{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:600;font-size:17px;flex:none}
+.sinfo-b{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto;font-size:15px;line-height:1.45;display:flex;flex-direction:column;gap:10px}
+.sinfo-b dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 10px}
+.sinfo-b dt{font-weight:600} .sinfo-b dd{margin:0;color:var(--muted)}
+.sheet .kind{font-size:14px;color:var(--muted)}
+.sinfo-f{flex:none;display:flex;flex-direction:column;gap:8px;padding-top:10px}
+.breset{min-height:48px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--fg);font:inherit;font-size:16px;cursor:pointer}
+@media (max-height:540px){.sheet{max-height:calc(100vh - 24px);overflow-y:auto}.sheet-in{flex:none}.sh-mid{overflow:visible;flex:none}}
+.status{font-size:13px;color:var(--muted)}
+.empty{background:var(--paper);border:1px dashed var(--line);border-radius:12px;padding:20px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="row"><div class="eyebrow">Английский · чтение</div><button id="settingsOpen" class="btn settings-gear" type="button" aria-label="Настройки">⚙ Настройки</button></div><div id="syncStatus" class="status" role="status">Сохранено</div>
+    <select id="textPick" aria-label="Выбрать текст"></select>
+    <h1 id="title">Загружаю тексты…</h1>
+    <div id="doneBadge" style="font-size:14px;font-weight:600;color:var(--known)"></div>
+    <div class="legend">
+      <span><i class="sw l"></i>учу сейчас</span>
+      <span><i class="sw n"></i>новое слово</span>
+      <span><i class="sw a"></i>«знаю пассивно»</span>
+      <span><i class="sw p"></i>«вроде знаю»</span>
+      <span><i class="sw u"></i>«не знаю»</span>
+    </div>
+    <div class="note">Нажми на любое слово: увидишь перевод и отметишь «знаю», «вроде знаю» или «не знаю». Отметки сохраняются, Claude их видит.</div>
+  </header>
+  <div id="phraseBanner" class="empty" hidden>Нажми последнее слово фразы в этом же абзаце.<button id="cancelPhrase" class="btn" type="button">Отмена</button></div><div class="stats" id="stats" aria-live="polite"></div>
+  <div class="audiobar" id="audioBar" hidden>
+    <button class="btn primary" id="playAll" type="button">Слушать весь текст</button>
+    <button class="btn" id="stopAll" type="button">Стоп</button>
+    <button class="btn" id="rateBtn" type="button">Скорость: обычная</button>
+  </div>
+  <div id="body"><div class="empty">Тексты появятся здесь, как только загрузятся.</div></div>
+  <div class="actions" id="restBox" hidden>
+    <button class="btn" id="restBtn" type="button">Все остальные слова в тексте я знаю</button>
+    <div class="note">Отметит «знаю» все слова без отметки, кроме выделенных. Так Claude поймёт, какие базовые слова уже не нужно объяснять.</div>
+  </div>
+  <section class="q" id="qBox" hidden>
+    <h2>Вопросы к тексту</h2>
+    <div id="qList" class="q"></div>
+    <button class="btn primary" id="saveAns" type="button">Сохранить ответы</button>
+    <div class="status" id="ansStatus"></div>
+  </section>
+  <section class="q" id="addBox">
+    <h2>Добавить свой текст</h2>
+    <div class="note">Вставь текст из книги, статьи или субтитров для себя. Слова в нём тоже можно будет отмечать и слушать.</div>
+    <input id="newTitle" type="text" placeholder="Название" style="font:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:inherit">
+    <textarea id="newBody" rows="6" placeholder="Текст на английском"></textarea>
+    <button class="btn" id="addText" type="button">Добавить текст</button>
+    <div class="status" id="addStatus"></div>
+  </section>
+  <section class="q" id="expBox">
+    <h2>Экспорт данных</h2>
+    <div class="note">Один файл со всеми текстами, отметками, ответами и позицией чтения — для переезда читалки.</div>
+    <button class="btn" id="expBtn" type="button">Скачать файл экспорта</button>
+    <div class="status" id="expStatus"></div>
+  </section>
+  <div class="status" id="dbStatus"></div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sWord">
+  <div class="sheet-in">
+    <div class="sh-top" id="sTop">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="sh-head">
+        <div class="word" id="sWord"></div>
+        <button class="ico" id="bSay" type="button" aria-label="Произнести"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+        <button class="ico info" id="bInfo" type="button" aria-label="Справка и дополнительные действия"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></button>
+      </div>
+      <div class="forms" id="sForms" hidden></div>
+    </div>
+    <div class="sh-mid" id="sMid">
+      <div id="sAdj" hidden></div>
+      <div class="tr" id="sTr"></div>
+      <div id="sMeans" role="group" aria-label="Значения"></div><div class="translate-tools"><button id="translateSentence" class="btn" type="button">Перевод предложения</button><button id="selectPhrase" class="btn" type="button">Выделить фразу</button><div id="translationResult" class="tr" role="status"></div></div>
+    </div>
+    <div class="sh-bot">
+      <div class="sh-err" id="sErr" role="alert" hidden></div>
+      <div class="sh-hint" id="sHint" hidden>Закрыть без отметки → Не знаю</div>
+      <div class="sgrid">
+        <button class="sbtn know" id="bKnow" type="button">Знаю</button>
+        <button class="sbtn act" id="bAct" type="button">Знаю пассивно</button>
+        <button class="sbtn pas" id="bPas" type="button">Вроде знаю</button>
+        <button class="sbtn dk" id="bDk" type="button">Не знаю</button>
+      </div>
+      <button class="bclose" id="bClose" type="button">Закрыть</button>
+    </div>
+  </div>
+  <div class="sinfo" id="sInfo" hidden role="region" aria-label="Справка">
+    <div class="sinfo-in">
+      <div class="sinfo-h"><span>Справка</span><button class="ico" id="bInfoX" type="button" aria-label="Закрыть справку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="sinfo-b">
+        <dl>
+          <dt class="st-known">Знаю</dt><dd>сама вспомню и скажу</dd>
+          <dt class="st-active">Знаю пассивно</dt><dd>понимаю, но сама не использую — хочу чаще</dd>
+          <dt class="st-passive">Вроде знаю</dt><dd>узнаю в тексте, но не вспомню</dd>
+          <dt class="st-unknown">Не знаю</dt><dd>не понимаю слово</dd>
+        </dl>
+        <div class="note">Можно выбрать незнакомые значения или формы и нажать отметку. Если закрыть окно с выбором, но без отметки — запишется «Не знаю».</div>
+        <div class="kind" id="sKind"></div>
+        <div class="kind" id="sDiag"></div>
+        <div class="kind" id="sCur"></div>
+      </div>
+      <div class="sinfo-f">
+        <button class="breset" id="bReset" type="button">Убрать отметку</button>
+        <button class="bclose" id="bInfoBack" type="button">Назад к слову</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+<form id="settingsForm"><h2 id="settingsTitle">Настройки</h2>
+<p class="note">Ключи хранятся только в localStorage этого браузера на телефоне. Отправляются только GitHub и Google для подключения. Не вставляй их в файлы репозитория.</p>
+<label>Имя пользователя GitHub<input name="owner" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Приватный репозиторий<input name="repo" value="english-shelf-data" required autocapitalize="none" spellcheck="false"></label>
+<label>Ветка<input name="branch" value="main" required autocapitalize="none" spellcheck="false"></label>
+<label>Токен GitHub<input name="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Ключ Gemini<input name="geminiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Модель Gemini<input name="model" required autocapitalize="none" spellcheck="false"></label>
+<div class="row"><button id="testConnection" class="btn" type="button">Проверить подключение</button><button class="btn primary" type="submit">Сохранить</button><button id="settingsClose" class="btn" type="button">Закрыть</button><button id="forgetKeys" class="btn" type="button">Забыть ключи</button></div>
+<p id="settingsStatus" class="status" role="status"></p><p class="note">Проверка проверит приватность репозитория, чтение списка и доступную модель Gemini без запроса перевода. Право записи проверяется при первом сохранении. При смене репозитория его очередь будет отдельной. «Забыть ключи» сохраняет неотправленные изменения для следующего входа.</p>
+<a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
+<script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
+<script src="dictionaries.js"></script><script src="audio-map.js"></script><script src="storage.js"></script><script src="translations.js"></script><script src="app.js"></script></body></html>
