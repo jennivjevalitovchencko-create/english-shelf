@@ -163,7 +163,7 @@
     const form=el.textContent.toLowerCase().replace(/’/g,"'"); const ir=!g&&IRR[form];
     $('sWord').textContent=g?(g.show||selKey):ir?el.textContent:(el.dataset.grp||form===selKey?el.textContent:el.textContent+' → '+selKey);
     const dt=!g&&DICT&&(DICT[form]||DICT[selKey]||(ir&&DICT[ir.base]));
-    $('sKind').textContent='Перевод: '+(g?(g.kind==='learning'?'слово из списка «учу сейчас»':g.kind==='phrasal'?'фразовый глагол (части могут стоять в разных местах предложения)':'новое слово из словарика текста'):dt?'из общего словаря':'перевода пока нет');
+    $('sKind').textContent='Перевод: '+(g?(g.kind==='learning'?'слово из списка «учу сейчас»':g.kind==='phrasal'?'фразовый глагол (части могут стоять в разных местах предложения)':g.kind==='expr'?'устойчивое выражение (переводится целиком)':'новое слово из словарика текста'):dt?'из общего словаря':'перевода пока нет');
     $('sDiag').textContent=(hasVoice(form)||hasVoice(selKey))?'Голос: есть запись этого слова':'Голос: записи этого слова нет, прочитает телефон';
     selCtx=ctxOf(el); fullCtx=ctxOf(el,true)?.ctx||''; selMeans=[]; selForms=[]; decided=false;
     $('sErr').hidden=true; $('sErr').textContent=''; $('sInfo').hidden=true;
