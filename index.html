@@ -2,7 +2,7 @@
 <title>English Shelf</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="extras.css?v=20261203c">
+<link rel="stylesheet" href="extras.css?v=20261203d">
 <style>
 /* Layout: one reading column, sticky status bar, bottom sheet for word actions */
 :root{
@@ -143,6 +143,7 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 
 <div class="wrap">
   <header>
+    <div class="tabs" role="tablist"><button type="button" role="tab" id="tabRead" class="tab on" aria-selected="true">📖 Чтение</button><button type="button" role="tab" id="tabCards" class="tab" aria-selected="false">🗂 Карточки <span class="tabn" id="tabCardsN" hidden></span></button></div>
     <div class="row"><div class="eyebrow">Английский · чтение</div><button id="settingsOpen" class="btn settings-gear" type="button" aria-label="Настройки">⚙ Настройки</button></div><div id="syncStatus" class="status" role="status">Сохранено</div>
     <select id="textPick" aria-label="Выбрать текст"></select>
     <h1 id="title">Загружаю тексты…</h1>
@@ -156,6 +157,27 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
     </div>
     <div class="note">Нажми на слово — увидишь перевод и отметишь его. Чтобы понять фразу или предложение, выдели его как обычный текст (долгое нажатие и ручки) — появится перевод с учётом контекста.</div>
   </header>
+  <section id="cardsView" hidden>
+    <div class="cd-top"><div class="cd-counts" id="cdCounts" aria-label="Новые, изучаемые, повторить"></div><button class="btn" id="cdUndo" type="button" hidden>↶ Отменить</button></div>
+    <div id="cardsBox" aria-live="polite"></div>
+    <details class="cd-help"><summary>Как это работает (как в Anki)</summary>
+      <p><b>Колода</b> собирается сама из слов и фраз, отмеченных «Не знаю», «Вроде знаю» и «Знаю пассивно». Отметила «Знаю» — карточка уходит из колоды.</p>
+      <p><b>Цифры сверху:</b> <span class="cn-new">синяя</span> — новые на сегодня, <span class="cn-lrn">красная</span> — изучаемые (сейчас запоминаешь), <span class="cn-rev">зелёная</span> — повторения, которые пора сделать.</p>
+      <p><b>Путь карточки:</b> новая → изучаемая (шаги 1 мин и 10 мин в тот же день) → на повторении (через дни, недели, месяцы). Ошиблась на повторении — карточка становится «забытой» и снова проходит короткий шаг 10 мин.</p>
+      <p><b>Кнопки:</b> «Снова» — не вспомнила (честно жми, это нормально); «Трудно» — вспомнила с трудом; «Хорошо» — вспомнила; «Легко» — сразу и без усилий. Над кнопкой написано, когда карточка вернётся.</p>
+      <p><b>Как считаются интервалы:</b> алгоритм FSRS (он же в современной Anki) запоминает для каждой карточки «устойчивость» памяти и «сложность» и назначает повтор на момент, когда вероятность вспомнить падает примерно до 90% — так повторов меньше, а помнишь дольше.</p>
+      <p><b>День</b> начинается в 4:00. Новые выдаются после повторений; лимит новых в день — в настройках ниже.</p>
+    </details>
+    <details class="cd-set"><summary>Настройки карточек</summary>
+      <form id="cdSetForm">
+        <label>Новых в день <input name="newPerDay" type="number" min="0" max="200" inputmode="numeric"></label>
+        <label>Желаемое запоминание, % <input name="retention" type="number" min="70" max="97" inputmode="numeric"></label>
+        <label class="chk"><input name="reverse" type="checkbox"> Обратные карточки (рус → англ: вспомнить слово самой)</label>
+        <label class="chk"><input name="autoplay" type="checkbox"> Озвучивать слово автоматически</label>
+        <button class="btn" type="submit">Сохранить</button> <span class="status" id="cdSetMsg"></span>
+      </form>
+    </details>
+  </section>
   <div class="stats" id="stats" aria-live="polite"></div>
   <div class="audiobar" id="audioBar" hidden>
     <button class="btn primary" id="playAll" type="button">Слушать весь текст</button>
@@ -260,4 +282,4 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <p id="settingsStatus" class="status" role="status" style="white-space:pre-wrap"></p><p class="note">Проверка подключается к GitHub и делает один короткий настоящий запрос к Gemini. Если что-то не так, покажет точную ошибку.</p>
 <a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
 <script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
-<script src="dictionaries.js?v=20261203c"></script><script src="audio-map.js?v=20261203c"></script><script src="storage.js?v=20261203c"></script><script src="translations.js?v=20261203c"></script><script src="app.js?v=20261203c"></script></body></html>
+<script src="dictionaries.js?v=20261203d"></script><script src="audio-map.js?v=20261203d"></script><script src="storage.js?v=20261203d"></script><script src="translations.js?v=20261203d"></script><script src="vendor/ts-fsrs.umd.js?v=20261203d"></script><script src="cards.js?v=20261203d"></script><script src="app.js?v=20261203d"></script></body></html>

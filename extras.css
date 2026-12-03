@@ -37,3 +37,40 @@ article{-webkit-user-select:text;user-select:text}
 .phframe{position:absolute;z-index:4;pointer-events:none;border:1.5px solid var(--group-color,var(--accent));border-radius:8px;box-sizing:border-box}
 .phchip{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:2px 0 6px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--fg);font:inherit;font-size:15px;text-align:left;cursor:pointer}
 .phchip b{color:var(--accent)}
+
+/* Вкладки и карточки */
+.tabs{display:flex;gap:6px;margin:0 0 10px}
+.tab{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--muted);font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.tab.on{background:var(--close-bg);color:var(--fg);border-color:var(--accent)}
+.tabn{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--accent);color:#111;font-size:12px;line-height:20px;margin-left:4px}
+body.mode-cards #textPick,body.mode-cards #title,body.mode-cards #doneBadge,body.mode-cards .legend,body.mode-cards header .note,body.mode-cards #stats,body.mode-cards #audioBar,body.mode-cards #body,body.mode-cards #restBox,body.mode-cards #qBox,body.mode-cards #addBox,body.mode-cards #expBox,body.mode-cards #nextNav{display:none!important}
+#cardsView{margin-top:6px}
+.cd-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.cd-counts{display:flex;gap:14px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.cn-new{color:#6aa9ff}.cn-lrn{color:#e06c6c}.cn-rev{color:#5fcf8f}
+.cd-card{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px 18px 18px;min-height:200px}
+.cd-tag{position:absolute;top:10px;right:12px;font-size:12px;font-weight:600;padding:1px 8px;border-radius:8px;border:1px solid currentColor}
+.cd-tag.new{color:#6aa9ff}.cd-tag.lrn{color:#e06c6c}.cd-tag.rev{color:#5fcf8f}
+.cd-word{font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.2;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.cd-say{font-size:22px}
+.cd-ctx{margin-top:12px;font-family:var(--serif);font-size:19px;line-height:1.55;color:var(--muted)}
+.cd-ctx .cw{color:var(--fg)}.cd-ctx .cz{color:var(--accent);font-weight:700}
+.cd-kind{font-size:13px;color:var(--muted)}.cd-ru{font-size:24px;line-height:1.35;margin-top:6px}
+.cd-back{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:17px;line-height:1.5}
+.cd-forms{color:var(--muted);font-size:15px;margin-bottom:6px}
+.cd-chosen{background:var(--sel-bg);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.cd-chosen span{display:block;font-size:12px;color:var(--muted)}
+.cd-tr .ex{font-size:14px;color:var(--muted);font-style:italic}
+.cd-src{margin-top:10px;font-size:12px;color:var(--muted)}
+.cd-actions{position:sticky;bottom:0;padding:12px 0 calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%)}
+.cd-rate{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cd-r{min-height:58px;border-radius:12px;border:1.5px solid;background:transparent;color:var(--fg);font:inherit;font-size:15px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.cd-r small{font-size:12px;font-weight:500;color:var(--muted)}
+.cd-r.again{border-color:var(--c-unk)}.cd-r.hard{border-color:#d9a441}.cd-r.good{border-color:var(--c-known)}.cd-r.easy{border-color:var(--c-pas)}
+.cd-done{text-align:center;padding:30px 10px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.cd-big{font-size:24px;font-weight:700}.cd-note{color:var(--muted);font-size:15px}
+.cd-help,.cd-set{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.5}
+.cd-help summary,.cd-set summary{cursor:pointer;font-weight:600;min-height:32px}
+.cd-set form{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.cd-set input[type=number]{width:80px;font:inherit;font-size:16px;margin-left:8px;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.cd-set .chk{display:flex;gap:8px;align-items:center}

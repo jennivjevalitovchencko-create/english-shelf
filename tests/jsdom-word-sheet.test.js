@@ -183,6 +183,27 @@ const lastWrite=()=>writes[writes.length-1];
   ok(/Часть 1 из 2/.test($('title').textContent)&&!!$('nextBtn'),'навигация частей сохранена');
   click($('nextBtn'));await sleep(150);ok(reads.includes('texts/t02.json')&&/Книга дочитана/.test($('nextNav').textContent),'следующая часть загружается по нажатию');
   ok(reads.every(p=>!p.includes('audio/')),'нет массовой загрузки голоса');
+  // Карточки по логике Anki
+  click($('tabCards'));await sleep(150);
+  ok(d.body.classList.contains('mode-cards')&&!$('cardsView').hidden,'вкладка «Карточки» открывается');
+  const cnt=()=>[...$('cdCounts').children].map(e=>+e.textContent);const c0=cnt();
+  ok(c0[0]>0&&c0[1]===0&&c0[2]===0,'новые карточки собраны из отметок: '+c0.join('/'));
+  ok(!!d.querySelector('.cd-word')&&!!$('cdShow')&&!d.querySelector('.cd-r'),'лицо карточки: слово, кнопка «Показать ответ»');
+  const firstWord=d.querySelector('.cd-word').firstChild.textContent;
+  click($('cdShow'));await sleep(50);
+  const rb=[...d.querySelectorAll('.cd-r')];ok(rb.length===4&&/Снова/.test(rb[0].textContent)&&/1 мин/.test(rb[0].textContent)&&/10 мин/.test(rb[2].textContent),'четыре кнопки с интервалами: '+rb.map(b=>b.textContent).join(' | '));
+  ok(!$('cdBack').hidden&&$('cdBack').textContent.length>0,'оборот показан');
+  click(rb[2]);await sleep(80);
+  const pc=pendingPath('cards.json').cards||{};const saved=pc[firstWord+'|f'];
+  ok(saved&&saved.state===1&&saved.first&&saved.key===firstWord,'«Хорошо» на новой → изучаемая, сохранено в cards.json');
+  ok(cnt()[1]===1&&cnt()[0]===c0[0]-1,'счётчики: новых меньше, изучаемых 1');
+  ok(!$('cdUndo').hidden,'можно отменить');click($('cdUndo'));await sleep(80);
+  ok((pendingPath('cards.json').cards||{})[firstWord+'|f'].reset===true&&cnt()[0]===c0[0],'отмена возвращает карточку в новые');
+  const f=$('cdSetForm');f.elements.reverse.checked=true;f.elements.newPerDay.value='200';f.dispatchEvent(new w.Event('submit',{cancelable:true}));await sleep(80);
+  ok(cnt()[0]===c0[0]*2||cnt()[0]>c0[0],'обратные карточки добавляются: '+cnt()[0]);
+  ok(pendingPath('cards.json').settings.reverse===true,'настройки карточек сохраняются');
+  // знаю → уходит из колоды
+  click($('tabRead'));await sleep(100);ok(!d.body.classList.contains('mode-cards'),'назад к чтению');
   // Отдельная сессия с действительно пустым начальным index.
   dom.window.close();files['texts/index.json']=[];files['state/pos.json']=null;
   const emptyDom=new JSDOM(html,domOptions);await sleep(100);const ed=emptyDom.window.document;

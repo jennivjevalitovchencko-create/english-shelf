@@ -445,20 +445,49 @@
       $('settingsStatus').textContent=msg;
     }catch(e){$('settingsStatus').textContent=e.message||'Нет подключения. Проверь интернет.';}finally{test?.stop();}
   };
+  // ---- Карточки (cards.js) ----
+  const glossCache={};
+  async function glossFor(id){if(!id)return null;if(cur&&cur.id===id)return cur.glossary||{};if(glossCache[id])return glossCache[id];try{const t=await store.read('texts/'+id+'.json');glossCache[id]=t&&t.glossary||{};}catch(_){glossCache[id]={}}return glossCache[id]}
+  const cardsApi={
+    marks:()=>MK, keyOf, store:()=>store, fmtAll, fmtMean,
+    display:k=>k, textTitle:id=>{const t=texts.find(x=>x.id===id);return t?t.title:''},
+    forms:k=>IRR[k]?IRR[k].parts:'',
+    plain:x=>String(x).replace(/^(сущ\.|гл\.|прил\.|нареч\.|предл\.|мест\.|союз|межд\.|числ\.)\s*/,'').replace(/\s*\([^()]*\)/g,'').replace(/^\d\)\s*/,'').trim(),
+    firstMeaning:t=>{if(!t)return '';const ms=meansOf(t);return cardsApi.plain(ms[0]||splitTop(t)[0]||'')},
+    say:k=>{if(!sayWord(k,k))speakLines([k])},
+    async translationOf(key,m){
+      if(DICT&&DICT[key])return DICT[key];
+      const ir=IRR[key];if(ir&&DICT&&DICT[ir.base])return DICT[ir.base];
+      const g=await glossFor(m&&m.text);if(g&&g[key]&&g[key].ru)return g[key].ru;
+      const tr=Object.values(translations).filter(x=>x&&normalizePhrase(x.input||'')===key).sort((x,y)=>(y.t||0)-(x.t||0))[0];
+      if(tr)return tr.fragment_translation||tr.translation||'';
+      return '';
+    }
+  };
+  function setMode(cards){
+    if(cards&&!$('sheet').hidden){fromSelection=false;if(closeSheet()===false)return;}
+    document.body.classList.toggle('mode-cards',cards);$('cardsView').hidden=!cards;
+    $('tabRead').classList.toggle('on',!cards);$('tabCards').classList.toggle('on',cards);$('tabRead').setAttribute('aria-selected',String(!cards));$('tabCards').setAttribute('aria-selected',String(cards));
+    try{localStorage.setItem('englishShelf.mode',cards?'cards':'read')}catch(_){}
+    if(cards){window.scrollTo(0,0);if(window.ShelfCards&&store)ShelfCards.show();}
+    else{ShelfCards.badge();if(POS)requestAnimationFrame(()=>goPara(POS.para||0));}
+  }
+  $('tabRead').onclick=()=>setMode(false);$('tabCards').onclick=()=>setMode(true);
   (async()=>{
     if(!cfg.token||!cfg.owner){$('title').textContent='English Shelf';['addBox','expBox','textPick','stats'].forEach(id=>$(id).hidden=true);$('body').innerHTML='<div class="empty">Введи ключи в настройках ⚙, чтобы открыть свою библиотеку.</div>';return;}
     try{
-      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!hasSel())render();}if(path==='translations.json')Object.assign(translations,value);}});
+      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!hasSel())render();}if(path==='translations.json')Object.assign(translations,value);if(path==='cards.json')ShelfCards.synced(value);if(path==='marks.json')ShelfCards.badge();}});
       db={doc:path=>({set:value=>writeDoc(path,value),update:value=>writeDoc(path,value)})};
       const repo=await store.request(store.url());if(!repo.private)throw new Error('Репозиторий данных должен быть приватным. Измени видимость в GitHub.');
       store.resume();
-      const [index,marksFile,pos,cache]=await Promise.all([store.read('texts/index.json'),store.read('marks.json',true),store.read('state/pos.json',true),store.read('translations.json',true)]);
+      const [index,marksFile,pos,cache,cardsFile]=await Promise.all([store.read('texts/index.json'),store.read('marks.json',true),store.read('state/pos.json',true),store.read('translations.json',true),store.read('cards.json',true)]);
       if(!Array.isArray(index))throw new Error('В texts/index.json должен быть список текстов.');
-      texts=index.sort((a,b)=>(a.order||0)-(b.order||0));marks=marksFile?.words||{};rebuildMK();translations=cache||{};
+      texts=index.sort((a,b)=>(a.order||0)-(b.order||0));marks=marksFile?.words||{};rebuildMK();translations=cache||{};ShelfCards.init(cardsApi,cardsFile);
       const local=lsGet();POS=pos&&local?((local.t||0)>(pos.t||0)?local:pos):(pos||local);
       if(!texts.length){$('title').textContent='Пока нет текстов';$('body').innerHTML='<div class="empty">Добавь свой текст ниже или импортируй экспорт в приватный репозиторий.</div>';return;}
       const saved=POS&&texts.find(t=>t.id===POS.text),first=saved||texts.find(t=>!t.read&&!t.checked)||texts[0];
       await openText(first.id);restored=true;requestAnimationFrame(()=>setTimeout(()=>goPara(saved?POS.para:0),50));
+      try{if(localStorage.getItem('englishShelf.mode')==='cards')setMode(true);}catch(_){}
       window.addEventListener('online',()=>store.schedule());
     }catch(e){$('title').textContent='English Shelf';report(e);$('body').innerHTML='<div class="empty">Не удалось загрузить библиотеку. Проверь подключение в настройках ⚙ и обнови страницу.</div>';}
   })();
