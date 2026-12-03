@@ -23,13 +23,17 @@
   }
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   // Один запрос generateContent с повтором при перегрузке. Возвращает текст ответа.
+  // Быстрый режим: без долгого «размышления» модели (главная причина медленного ответа).
+  function thinking(model){const m=String(model);if(/gemini-2\.5/.test(m))return {thinkingBudget:0};if(/gemini-[3-9]|flash-latest|flash-lite-latest/.test(m))return {thinkingLevel:'minimal'};return null}
+  const noThink=new Set();
   async function call(store,model,prompt,timeoutMs){
     const cfg=store.cfg;
     for(let attempt=0;;attempt++){
+      const gen={responseMimeType:'application/json',temperature:0.2,maxOutputTokens:600};const th=!noThink.has(model)&&thinking(model);if(th)gen.thinkingConfig=th;
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs||45000);
       let r;
       try{
-        r=await store.fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','x-goog-api-key':cfg.geminiKey},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
+        r=await store.fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','x-goog-api-key':cfg.geminiKey},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gen})});
       }catch(e){
         clearTimeout(timer);
         if(e&&e.name==='AbortError')throw new GeminiError('Gemini слишком долго не отвечает. Попробуй ещё раз.','таймаут '+Math.round((timeoutMs||45000)/1000)+' с · модель '+model,0);
@@ -44,6 +48,7 @@
         return text;
       }
       let serverMsg='';try{const b=await r.json();serverMsg=(b&&b.error&&(b.error.message||b.error.status))||'';}catch(_){}
+      if(r.status===400&&gen.thinkingConfig&&/think/i.test(serverMsg)){noThink.add(model);continue;}
       if((r.status===503||r.status===500||r.status===502)&&attempt<2){await sleep(1200*(attempt+1));continue;}
       throw new GeminiError(explain(r.status,serverMsg),'код '+r.status+(serverMsg?' · '+serverMsg.slice(0,200):'')+' · модель '+model,r.status);
     }

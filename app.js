@@ -388,9 +388,9 @@
   // Обычное выделение текста → перевод. Долгое нажатие не открывает слово (на iOS оно не даёт click).
   let selTimer=null,touching=false,lastSel='',fromSelection=false;
   document.addEventListener('touchstart',()=>{touching=true},{passive:true,capture:true});
-  document.addEventListener('touchend',()=>{touching=false;if(selTimer){clearTimeout(selTimer);selTimer=setTimeout(handleSelection,350)}},{passive:true,capture:true});
+  document.addEventListener('touchend',()=>{touching=false;if(selTimer){clearTimeout(selTimer);selTimer=setTimeout(handleSelection,250)}},{passive:true,capture:true});
   document.addEventListener('touchcancel',()=>{touching=false},{passive:true,capture:true});
-  document.addEventListener('selectionchange',()=>{clearTimeout(selTimer);selTimer=setTimeout(handleSelection,700)});
+  document.addEventListener('selectionchange',()=>{clearTimeout(selTimer);selTimer=setTimeout(handleSelection,550)});
   function hasSel(){try{const s=getSelection();return !!(s&&!s.isCollapsed&&$('body').contains(s.anchorNode))}catch(_){return false}}
   function selectedWords(){const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return null;const r=s.getRangeAt(0),art=$('body').querySelector('article');
     if(!art||!art.contains(r.commonAncestorContainer))return null;const ws=[...art.querySelectorAll('.w')].filter(w=>{try{return r.intersectsNode(w)}catch(_){return false}});
