@@ -19,6 +19,10 @@
       (b||[]).forEach(v=>map.set(v.id,{...map.get(v.id),...newer(map.get(v.id),v)}));
       return [...map.values()].sort((x,y)=>(x.order||0)-(y.order||0));
     }
+    if(path==='cards.json') {
+      const cards={...(a&&a.cards||{})}; Object.entries(b&&b.cards||{}).forEach(([k,v])=>{cards[k]=newer(cards[k],v)});
+      const sa=a&&a.settings,sb=b&&b.settings;return {cards,settings:sb?newer(sa,sb):(sa||{})};
+    }
     if(path==='state/pos.json') return newer(a,b);
     if(path.startsWith('answers/')) return newer(a,b);
     return {...(a||{}),...(b||{})};
