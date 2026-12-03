@@ -427,7 +427,7 @@
   const dialog=$('settingsDialog'),form=$('settingsForm');
   function showSettings(){const c=ShelfStorage.config();Object.keys(ShelfStorage.defaults).forEach(k=>form.elements.namedItem(k).value=c[k]);if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');}
   function formConfig(){const c={};Object.keys(ShelfStorage.defaults).forEach(k=>c[k]=form.elements.namedItem(k).value.trim());return c;}
-  function validate(c){if(!/^[A-Za-z0-9-]+$/.test(c.owner)||!/^[A-Za-z0-9_.-]+$/.test(c.repo)||!c.branch||!c.token)throw new Error('Укажи пользователя, репозиторий, ветку и токен GitHub.');if(!/^[A-Za-z0-9_.-]+$/.test(c.model))throw new Error('Проверь имя модели Gemini.');}
+  function validate(c){if(!/^[A-Za-z0-9-]+$/.test(c.owner)||!/^[A-Za-z0-9_.-]+$/.test(c.repo)||!c.branch||!c.token)throw new Error('Укажи пользователя, репозиторий, ветку и токен GitHub.');if(!/^[A-Za-z0-9_.-]+$/.test(c.model))throw new Error('Проверь имя модели Gemini.');if(c.groqModel&&!/^[A-Za-z0-9_.\/-]+$/.test(c.groqModel))throw new Error('Проверь имя модели Groq.');}
   $('settingsOpen').onclick=showSettings;$('settingsClose').onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
   form.onsubmit=e=>{e.preventDefault();try{const c=formConfig();validate(c);localStorage.setItem(ShelfStorage.CONFIG,JSON.stringify(c));store?.stop();location.reload();}catch(e){$('settingsStatus').textContent=e.message||'Не удалось сохранить настройки.';}};
   $('forgetKeys').onclick=()=>{try{localStorage.removeItem(ShelfStorage.CONFIG);store?.stop();form.elements.namedItem('token').value='';form.elements.namedItem('geminiKey').value='';location.reload();}catch(e){$('settingsStatus').textContent='Не удалось забыть ключи.';}};
@@ -439,7 +439,9 @@
       if(!repo.private)throw new Error('Репозиторий данных должен быть приватным. Проверь его видимость в GitHub.');
       const index=await test.read('texts/index.json');if(!Array.isArray(index))throw new Error('В texts/index.json должен быть список.');
       let msg='GitHub: подключено, репозиторий приватный. ';
-      if(c.geminiKey){try{const used=await ShelfTranslations.ping(test);msg+='Gemini: работает (модель '+used+').';}catch(g){msg+='Gemini: '+(g.message||'ошибка')+(g.detail?'\n'+g.detail:'');}}else msg+='Для перевода введи ключ Gemini.';
+      if(c.groqKey){try{const used=await ShelfTranslations.ping(test,'groq');msg+='\nGroq: работает (модель '+used+').';}catch(g){msg+='\nGroq: '+(g.message||'ошибка')+(g.detail?'\n'+g.detail:'');}}
+      if(c.geminiKey){try{const used=await ShelfTranslations.ping(test,'gemini');msg+='\nGemini: работает (модель '+used+').';}catch(g){msg+='\nGemini: '+(g.message||'ошибка')+(g.detail?'\n'+g.detail:'');}}
+      if(!c.groqKey&&!c.geminiKey)msg+='\nДля перевода введи ключ Groq или Gemini.';
       $('settingsStatus').textContent=msg;
     }catch(e){$('settingsStatus').textContent=e.message||'Нет подключения. Проверь интернет.';}finally{test?.stop();}
   };

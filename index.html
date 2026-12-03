@@ -252,6 +252,8 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <label>Приватный репозиторий<input name="repo" value="english-shelf-data" required autocapitalize="none" spellcheck="false"></label>
 <label>Ветка<input name="branch" value="main" required autocapitalize="none" spellcheck="false"></label>
 <label>Токен GitHub<input name="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Ключ Groq (быстрый перевод, первым)<input name="groqKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Модель Groq<input name="groqModel" autocapitalize="none" spellcheck="false"></label>
 <label>Ключ Gemini<input name="geminiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <label>Модель Gemini<input name="model" required autocapitalize="none" spellcheck="false"></label>
 <div class="row"><button id="testConnection" class="btn" type="button">Проверить подключение</button><button class="btn primary" type="submit">Сохранить</button><button id="settingsClose" class="btn" type="button">Закрыть</button><button id="forgetKeys" class="btn" type="button">Забыть ключи</button></div>

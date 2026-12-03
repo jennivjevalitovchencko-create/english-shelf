@@ -16,17 +16,18 @@ const files={
   'marks.json':{words:{taken:{s:'passive',t:1,text:'x',ms:{'гл. брать, взять':'known'},fs:{took:'unknown'}}}},
   'state/pos.json':null,'translations.json':{}
 };
-const writes=[],reads=[];let geminiCalls=0,lastGemini=null,failGemini=false;
+const writes=[],reads=[];let groqCalls=0,geminiCalls=0,lastGemini=null,failGemini=false;
 function response(data,status=200){return {ok:status>=200&&status<300,status,json:async()=>data,text:async()=>JSON.stringify(data)}}
 function pendingPath(p){const op=JSON.parse(dom.window.localStorage.getItem('englishShelf.outbox.v1:tester%2Fenglish-shelf-data%2Fmain')||'{}')[p];return op?.data||{}}
 const domOptions={url:'https://tester.github.io/english-shelf/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
   w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.AbortController=AbortController;
   Object.defineProperty(w,'crypto',{value:webcrypto});
   w.scrollTo=()=>{};w.HTMLMediaElement.prototype.play=function(){w.__played=(w.__played||0)+1;return Promise.resolve()};w.HTMLMediaElement.prototype.pause=()=>{};
-  w.localStorage.setItem('englishShelf.config.v1',JSON.stringify({owner:'tester',token:'fake-github',geminiKey:'fake-gemini',repo:'english-shelf-data',branch:'main',model:'gemini-test-flash'}));
+  w.localStorage.setItem('englishShelf.config.v1',JSON.stringify({owner:'tester',token:'fake-github',geminiKey:'fake-gemini',groqKey:'fake-groq',groqModel:'llama-test',repo:'english-shelf-data',branch:'main',model:'gemini-test-flash'}));
   const set=w.Storage.prototype.setItem;let revision=null;
   w.Storage.prototype.setItem=function(k,v){set.call(this,k,v);if(k.startsWith('englishShelf.outbox.v1:')){const p=JSON.parse(v)['marks.json'];if(p&&p.rev!==revision){revision=p.rev;writes.push(['set','marks/all',JSON.parse(JSON.stringify(p.data))])}}};
   w.fetch=async(url,init={})=>{
+    if(url.includes('api.groq.com')){groqCalls++;const req=JSON.parse(init.body);const pt=req.messages[0].content;lastGemini=pt.includes('{"fragment"')?JSON.parse(pt.slice(pt.indexOf('{"fragment"'))):{ping:true};if(failGemini)return response({error:{message:'Rate limit reached'}},429);if(lastGemini.ping)return response({choices:[{message:{content:'{"ok":true}'}}]});return response({choices:[{message:{content:JSON.stringify({fragment_translation:'Перевод: '+lastGemini.fragment,expression:/at once/.test(lastGemini.fragment)?{text:'at once',meaning:'сразу'}:null,notes:['Пояснение по контексту'],sentence_translation:'Всё: '+lastGemini.sentence})}}]});}
     if(url.includes('generativelanguage.googleapis.com')){geminiCalls++;const req=JSON.parse(init.body);const pt=req.contents[0].parts[0].text;lastGemini=pt.includes('{"fragment"')?JSON.parse(pt.slice(pt.indexOf('{"fragment"'))):{ping:true};if(failGemini)return response({error:{message:'Resource exhausted'}},429);if(lastGemini.ping)return response({candidates:[{content:{parts:[{text:'{"ok":true}'}]}}]});return response({candidates:[{content:{parts:[{text:'```json\n'+JSON.stringify({fragment_translation:'Перевод: '+lastGemini.fragment,expression:/at once/.test(lastGemini.fragment)?{text:'at once',meaning:'сразу'}:null,notes:['Пояснение по контексту'],sentence_translation:'Всё: '+lastGemini.sentence})+'\n```'}]}}]});}
     if(!url.includes('/contents/'))return response({private:true});
     const p=decodeURIComponent(url.split('/contents/')[1].split('?')[0]);
@@ -139,11 +140,11 @@ const lastWrite=()=>writes[writes.length-1];
   selectRange(W('looked'),W('garden'));await sleep(900);
   ok(!$('sheet').hidden&&$('scrim').hidden,'выделение открывает лист без затемнения (можно править выделение)');
   ok($('sWord').textContent==='looked at the garden','границы расширены до целых слов: '+$('sWord').textContent);
-  ok(geminiCalls===1&&lastGemini.fragment==='looked at the garden'&&lastGemini.sentence==='Mary looked at the garden.','в Gemini ушли фрагмент и всё предложение');
+  ok(groqCalls===1&&geminiCalls===0&&lastGemini.fragment==='looked at the garden'&&lastGemini.sentence==='Mary looked at the garden.','в Gemini ушли фрагмент и всё предложение');
   ok(/Перевод: looked at the garden/.test($('aiBox').textContent)&&/Всё предложение/.test($('aiBox').textContent),'показан перевод фрагмента и всего предложения');
   ok(Object.keys(pendingPath('translations.json')).length===1,'кэш переводов в долговечной очереди');
   click($('bClose'));await sleep(250);ok(w.getSelection().isCollapsed,'закрытие снимает выделение');
-  selectRange(W('looked'),W('garden'));await sleep(900);ok(geminiCalls===1&&/Перевод/.test($('aiBox').textContent),'повторное выделение — из кэша');click($('bClose'));await sleep(250);
+  selectRange(W('looked'),W('garden'));await sleep(900);ok(groqCalls===1&&/Перевод/.test($('aiBox').textContent),'повторное выделение — из кэша');click($('bClose'));await sleep(250);
   selectRange(W('garden'),W('garden'));await sleep(900);
   ok($('sWord').textContent==='garden'&&/сад/.test($('sTr').textContent)&&/В этом предложении/.test($('aiBox').textContent),'одно слово: обычное окно слова + перевод по контексту');
   click($('bClose'));await sleep(250);
@@ -158,11 +159,11 @@ const lastWrite=()=>writes[writes.length-1];
   ok(phrase.kind==='phrase'&&phrase.s==='unknown'&&phrase.text==='t01'&&/at once/.test(phrase.ctx),'фраза сохраняется с kind/ctx/text');
   const linked=[...d.querySelectorAll('[data-phrase="at once"]')];ok(linked.length===2&&linked.every(e=>e.classList.contains('s-unknown')),'сохранённая фраза подсвечена как целое');
   click(linked[1]);ok($('sWord').textContent==='once'&&linked.every(e=>e.classList.contains('inph'))&&!$('phChip').hidden&&/at once/.test($('phChip').textContent),'тап по слову фразы: слово + рамка всей фразы + «Во фразе»');
-  const calls=geminiCalls;click($('phChip'));await sleep(100);ok($('sWord').textContent==='at once'&&geminiCalls===calls,'«Во фразе» открывает фразу из кэша');
+  const calls=groqCalls;click($('phChip'));await sleep(100);ok($('sWord').textContent==='at once'&&groqCalls===calls,'«Во фразе» открывает фразу из кэша');
   click($('bReset'));ok(lastWrite()[2].words['at once'].s==='none'&&!d.querySelector('[data-phrase="at once"]')&&!d.querySelector('.inph'),'удаление отметки фразы = none, рамка снята');
   const gp=[...d.querySelectorAll('#body [data-grp="p1"]')];click(gp[0]);ok(gp.slice(0,2).every(e=>e.classList.contains('inph')),'фразовый глагол: рамка вокруг обеих частей');click($('bClose'));await sleep(250);
   ok(!d.querySelector('.inph'),'рамка снимается при закрытии');
-  failGemini=true;{const f=[...d.querySelectorAll('#body .w')];selectRange(f.find(e=>e.textContent==='xyzzq'),f.find(e=>e.textContent==='word'))};await sleep(900);ok(/Лимит Gemini/.test($('aiBox').textContent)&&/код 429/.test($('aiBox').textContent)&&!!$('aiRetry')&&!$('sheet').hidden,'лимит Gemini: понятная ошибка с кодом и «Повторить»');click($('bClose'));await sleep(250);failGemini=false;
+  failGemini=true;{const f=[...d.querySelectorAll('#body .w')];selectRange(f.find(e=>e.textContent==='xyzzq'),f.find(e=>e.textContent==='word'))};await sleep(900);ok(/Лимит Gemini/.test($('aiBox').textContent)&&/код 429/.test($('aiBox').textContent)&&!!$('aiRetry')&&!$('sheet').hidden,'лимит: понятная ошибка с кодом и «Повторить»');ok(/Groq: Лимит Groq/.test($('aiBox').textContent),'видно, что Groq тоже не ответил');click($('bClose'));await sleep(250);failGemini=false;
   // Переполнение localStorage не должно незаметно закрыть несохранённый выбор.
   const normalSet=w.Storage.prototype.setItem;
   w.Storage.prototype.setItem=function(k,v){if(k.startsWith('englishShelf.outbox.v1:'))throw new Error('quota');return normalSet.call(this,k,v)};

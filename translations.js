@@ -2,7 +2,7 @@
   'use strict';
   // Перевод выделенного фрагмента через Gemini + кэш в translations.json.
   const inFlight=new Map();
-  const FALLBACK='gemini-flash-latest';
+  const FALLBACKS=['gemini-flash-lite-latest','gemini-flash-latest'];
   function normalize(s){return String(s||'').replace(/\s+/g,' ').trim();}
   async function cacheKey(kind,textId,input,ctx){
     const bytes=new TextEncoder().encode(JSON.stringify([kind,textId,normalize(input),normalize(ctx)]));
@@ -30,13 +30,13 @@
     const cfg=store.cfg;
     for(let attempt=0;;attempt++){
       const gen={responseMimeType:'application/json',temperature:0.2,maxOutputTokens:600};const th=!noThink.has(model)&&thinking(model);if(th)gen.thinkingConfig=th;
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs||45000);
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs||25000);
       let r;
       try{
         r=await store.fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','x-goog-api-key':cfg.geminiKey},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:gen})});
       }catch(e){
         clearTimeout(timer);
-        if(e&&e.name==='AbortError')throw new GeminiError('Gemini слишком долго не отвечает. Попробуй ещё раз.','таймаут '+Math.round((timeoutMs||45000)/1000)+' с · модель '+model,0);
+        if(e&&e.name==='AbortError')throw new GeminiError('Gemini слишком долго не отвечает. Попробуй ещё раз.','таймаут '+Math.round((timeoutMs||25000)/1000)+' с · модель '+model,0);
         throw new GeminiError('Нет связи с Gemini. Проверь интернет; если он есть — выключи VPN или блокировщик рекламы для этого сайта.',(e&&(e.name+': '+e.message))||String(e),0);
       }
       clearTimeout(timer);
@@ -49,21 +49,44 @@
       }
       let serverMsg='';try{const b=await r.json();serverMsg=(b&&b.error&&(b.error.message||b.error.status))||'';}catch(_){}
       if(r.status===400&&gen.thinkingConfig&&/think/i.test(serverMsg)){noThink.add(model);continue;}
-      if((r.status===503||r.status===500||r.status===502)&&attempt<2){await sleep(1200*(attempt+1));continue;}
+      if((r.status===503||r.status===500||r.status===502)&&attempt<1){await sleep(700);continue;}
       throw new GeminiError(explain(r.status,serverMsg),'код '+r.status+(serverMsg?' · '+serverMsg.slice(0,200):'')+' · модель '+model,r.status);
     }
   }
-  // Сначала модель из настроек; если её нет или она перегружена — запасная.
-  async function ask(store,prompt){
+  // Groq (OpenAI-совместимый API): обычно отвечает за 1–2 секунды.
+  async function callGroq(store,model,prompt){
+    const cfg=store.cfg,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);let r;
+    try{r=await store.fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.groqKey},body:JSON.stringify({model,messages:[{role:'user',content:prompt}],temperature:0.2,max_tokens:600,response_format:{type:'json_object'}})});}
+    catch(e){clearTimeout(timer);if(e&&e.name==='AbortError')throw new GeminiError('Groq слишком долго не отвечает.','таймаут 20 с · модель '+model,0);throw new GeminiError('Нет связи с Groq. Проверь интернет; если он есть — выключи VPN или блокировщик для этого сайта.',(e&&(e.name+': '+e.message))||String(e),0);}
+    clearTimeout(timer);
+    if(r.ok){let b;try{b=await r.json();}catch(_){throw new GeminiError('Groq прислал непонятный ответ.','модель '+model,200);}const text=b&&b.choices&&b.choices[0]&&b.choices[0].message&&b.choices[0].message.content;if(!text)throw new GeminiError('Groq не вернул перевод.','модель '+model,200);return text;}
+    let m='';try{const b=await r.json();m=(b&&b.error&&(b.error.message||b.error.code))||'';}catch(_){}
+    const msg=r.status===401?'Неверный ключ Groq. Проверь его в настройках ⚙.':r.status===429?'Лимит Groq на минуту или день исчерпан.':r.status===404||/decommission|does not exist|not found/i.test(m)?'Такой модели Groq нет. Проверь имя модели в настройках ⚙.':r.status>=500?'Groq сейчас перегружен.':'Groq ответил ошибкой.';
+    throw new GeminiError(msg,'код '+r.status+(m?' · '+String(m).slice(0,200):'')+' · модель '+model,r.status);
+  }
+  async function askGroq(store,prompt){
+    const model=store.cfg.groqModel||'llama-3.3-70b-versatile';
+    try{return {text:await callGroq(store,model,prompt),model:'groq/'+model};}
+    catch(e){if(model!=='openai/gpt-oss-120b'&&(e.status===404||e.status===400&&/model/i.test(e.detail))){return {text:await callGroq(store,'openai/gpt-oss-120b',prompt),model:'groq/openai/gpt-oss-120b'};}throw e;}
+  }
+  async function askGemini(store,prompt){
     const cfg=store.cfg;
-    if(!cfg.geminiKey)throw new GeminiError('Введи ключ Gemini в настройках ⚙.','',0);
     try{return {text:await call(store,cfg.model,prompt),model:cfg.model};}
     catch(e){
-      if(cfg.model!==FALLBACK&&(e.status===404||e.status>=500||e.status===429)){
-        try{return {text:await call(store,FALLBACK,prompt),model:FALLBACK};}catch(_){}
+      if(e.status===404||e.status>=500||e.status===429||e.status===0){
+        for(const fb of FALLBACKS){if(fb===cfg.model)continue;try{return {text:await call(store,fb,prompt,15000),model:fb};}catch(_){}}
       }
       throw e;
     }
+  }
+  // Сначала Groq (быстро), если он не ответил — Gemini. Показываем ошибку последнего.
+  async function ask(store,prompt,only){
+    const cfg=store.cfg;
+    if(!cfg.groqKey&&!cfg.geminiKey)throw new GeminiError('Введи ключ Groq или Gemini в настройках ⚙.','',0);
+    let first=null;
+    if(cfg.groqKey&&only!=='gemini'){try{return await askGroq(store,prompt);}catch(e){first=e;if(only==='groq'||!cfg.geminiKey)throw e;}}
+    if(cfg.geminiKey&&only!=='groq'){try{return await askGemini(store,prompt);}catch(e){if(first){e.detail=(e.detail||'')+'\nGroq: '+first.message+(first.detail?' ('+first.detail+')':'');}throw e;}}
+    throw first;
   }
   function parseJson(text){
     const t=String(text).trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
@@ -94,9 +117,9 @@
     inFlight.set(key,task);try{return await task;}finally{inFlight.delete(key);}
   }
   // Проверка из настроек: настоящий короткий запрос, показывает точную ошибку.
-  async function ping(store){
-    const res=await ask(store,'Ответь строго JSON {"ok":true}');
+  async function ping(store,only){
+    const res=await ask(store,'Ответь строго JSON {"ok":true}',only);
     return res.model;
   }
-  root.ShelfTranslations={translate,cacheKey,ping,GeminiError,FALLBACK};
+  root.ShelfTranslations={translate,cacheKey,ping,GeminiError,FALLBACKS};
 })(window);
