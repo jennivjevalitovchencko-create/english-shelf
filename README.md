@@ -44,3 +44,6 @@ npm.cmd run test:screenshot
 - [Gemini Flash: модель](https://aistudio.google.com/docs/models/gemini-3.8-flash), [бесплатный тариф и лимиты](https://aistudio.google.com/docs/pricing#gemini-3.8-flash), [REST generateContent](https://aistudio.google.com/api-reference/generate-content/generate-content)
 
 Имя модели вынесено в настройки: доступность и бесплатные лимиты Google могут меняться.
+
+## Обновление на телефоне
+При каждой правке меняй `?v=...` у CSS/JS в index.html, иначе Safari может держать старые файлы.

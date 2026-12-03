@@ -4,7 +4,7 @@ const {TextEncoder,TextDecoder}=require('node:util');
 const {webcrypto}=require('node:crypto');
 const root=path.resolve(__dirname,'..');
 let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-html=html.replace(/<script src="([^"]+)"><\/script>/g,(_,p)=>'<script>'+fs.readFileSync(path.join(root,p),'utf8')+'</script>');
+html=html.replace(/<script src="([^"]+)"><\/script>/g,(_,p)=>'<script>'+fs.readFileSync(path.join(root,p.split('?')[0]),'utf8')+'</script>');
 const fixture={id:'t01',title:'Проверка',order:1,glossary:{'look up':{kind:'phrasal',ru:'гл. найти в словаре'}},questions:[{kind:'Вопрос',q:'Who took a key?'}],paragraphs:[
   'Mary looked at the garden. She had taken a key and it got dark. He was bored, it was boring. A xyzzq word.',
   'He shut the door at once. She {{looked|look up|p1}} a word {{up|look up|p1}}.',
