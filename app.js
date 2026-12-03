@@ -63,7 +63,7 @@
   }
   async function openText(id,provided){
     if(closeSheet()===false)throw new Error('Сначала сохрани отметку в открытом окне.');
-    const revision=++openRevision;cancelPhrase();stopSpeak();$('dbStatus').textContent='Загружаю текст…';
+    const revision=++openRevision;stopSpeak();$('dbStatus').textContent='Загружаю текст…';
     try{
       const [text,ans]=await Promise.all([provided?Promise.resolve(provided):store.read('texts/'+id+'.json'),provided?Promise.resolve(answers[id]||null):store.read('answers/'+id+'.json',true)]);
       if(revision!==openRevision)return;
@@ -153,10 +153,9 @@
 
   // ---- Word sheet v2 (27.11.2026): bottom sheet with header, scrollable middle, fixed status grid + big Close ----
   let selCtx=null, selMeans=[], selForms=[], selTxt='', decided=false, closing=false;
-  function openSheet(el){
+  function openSheet(el,opts={}){
     if(closing)return;
-    if(el.dataset.phrase){openSavedPhrase(el);return}
-    currentAnchor=el;activePhrase=null;sheetRequest++;$('translationResult').textContent='';$('selectPhrase').hidden=false;
+    currentAnchor=el;activePhrase=null;sheetRequest++;resetExtras();
     document.querySelectorAll('.w.sel').forEach(e=>e.classList.remove('sel'));
     const grpEls=el.dataset.grp?[...el.closest('p').querySelectorAll('.w')].filter(e=>e.dataset.grp===el.dataset.grp):[el];
     grpEls.forEach(e=>e.classList.add('sel')); selTxt=grpEls.map(e=>e.textContent).join(' ');
@@ -171,7 +170,10 @@
     const tr=g?g.ru:dt; const hasM=showMeans(tr); $('sTr').hidden=hasM;
     if(!hasM)$('sTr').innerHTML=tr?fmtAll(tr):'<span class="kind">Перевода пока нет. Отметь «Не знаю», и Claude добавит перевод.</span>';
     showForms(ir,form); showAdj(ir,form); updHint(); updCur();
-    const sh=$('sheet'); sh.style.transform=''; sh.style.transition=''; $('scrim').hidden=false; sh.hidden=false; $('sMid').scrollTop=0;
+    const sh=$('sheet'); sh.style.transform=''; sh.style.transition=''; $('scrim').hidden=!!opts.noScrim; sh.hidden=false; $('sMid').scrollTop=0;
+    // Слово внутри фразового глагола или сохранённой фразы: рамка вокруг всей фразы.
+    if(el.dataset.grp)drawFrames(grpEls,el.style.getPropertyValue('--group-color'));
+    else if(el.dataset.phrase){const parts=phraseParts(el);drawFrames(parts,el.style.getPropertyValue('--group-color'));const ch=$('phChip');ch.hidden=false;ch.innerHTML='<span>Во фразе: <b>'+esc(rangeText(parts[0],parts.at(-1)))+'</b></span><span aria-hidden="true">›</span>';ch.onclick=()=>openSavedPhrase(el);}
   }
   function curMark(){return marks[selKey]||MK[selKey]||{}}
   const SLBL={unknown:'не знаю',passive:'вроде знаю',active:'знаю пассивно',known:'знаю'};
@@ -221,7 +223,7 @@
     box.querySelectorAll('.mean').forEach(b=>b.onclick=()=>{if(dragMoved)return; const x=ms[+b.dataset.i]; const j=selMeans.indexOf(x); if(j<0)selMeans.push(x); else selMeans.splice(j,1); const on=j<0; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); updHint()}); return true}
   // one shared close: saves "unknown" only if something is selected and no status/reset was chosen
   function closeSheet(){ if(failedMark&&setMark(failedMark.keys,failedMark.s,failedMark.payload)===false){closing=false;$('sheet').style.transform='';$('sheet').style.transition='';return false} if(selKey&&!decided&&(selMeans.length||selForms.length)&&!$('sheet').hidden){if(setMark([selKey],'unknown')===false){closing=false;$('sheet').style.transform='';$('sheet').style.transition='';return false}}
-    sheetRequest++;activePhrase=null;currentAnchor=null;
+    sheetRequest++;activePhrase=null;currentAnchor=null;resetExtras();clearFrames();if(fromSelection){fromSelection=false;try{getSelection().removeAllRanges()}catch(_){}}
     const sh=$('sheet'); sh.hidden=true; sh.style.transform=''; sh.style.transition=''; $('scrim').hidden=true; $('sInfo').hidden=true;
     document.querySelectorAll('.w.sel').forEach(e=>e.classList.remove('sel')); selKey=null; selMeans=[]; selForms=[]; decided=false; closing=false }
   function animClose(){if(closing||$('sheet').hidden)return; const sh=$('sheet'); closing=true;
@@ -258,7 +260,7 @@
 
   $('body').addEventListener('click',e=>{
     const b=e.target.closest('.say'); if(b){const i=[...document.querySelectorAll('#body p')].indexOf(b.closest('p')); say1(i); return}
-    const el=e.target.closest('.w'); if(el){if(phraseStart)finishPhrase(el);else openSheet(el)}});
+    const el=e.target.closest('.w'); if(el){const s=getSelection&&getSelection(); if(s&&!s.isCollapsed&&$('body').contains(s.anchorNode))return; if(!$('sheet').hidden){fromSelection=false;if(closeSheet()===false)return;} openSheet(el)}});
   $('playAll').onclick=sayAll;
   $('stopAll').onclick=stopSpeak;
   $('rateBtn').onclick=()=>{rate=rate===1?0.8:1; try{AU.playbackRate=rate}catch(e){} $('rateBtn').textContent='Скорость: '+(rate===1?'обычная':'медленная')};
@@ -343,35 +345,83 @@
       });
     });
   }
-  function cancelPhrase(){phraseStart=null;$('phraseBanner').hidden=true;}
-  $('cancelPhrase').onclick=cancelPhrase;
-  $('selectPhrase').onclick=()=>{
-    if(!currentAnchor)return;const p=currentAnchor.closest('p'),start=[...p.querySelectorAll('.w')].indexOf(currentAnchor),para=[...document.querySelectorAll('#body p')].indexOf(p);
-    if(closeSheet()===false)return;phraseStart={para,start};$('phraseBanner').hidden=false;
-  };
-  function finishPhrase(el){
-    const p=el.closest('p'),para=[...document.querySelectorAll('#body p')].indexOf(p),words=[...p.querySelectorAll('.w')],end=words.indexOf(el);
-    if(para!==phraseStart.para||end<phraseStart.start){$('phraseBanner').firstChild.textContent='Выбери последнее слово после первого, в том же абзаце. ';return;}
-    const chosen=words.slice(phraseStart.start,end+1),text=rangeText(chosen[0],chosen.at(-1));cancelPhrase();openPhrase(chosen,text,normalizePhrase(text));
+  function phraseParts(el){return [...el.closest('p').querySelectorAll('.w')].filter(w=>w.dataset.phraseGroup===el.dataset.phraseGroup)}
+  function openSavedPhrase(el){const chosen=phraseParts(el);openPhrase(chosen,rangeText(chosen[0],chosen.at(-1)),el.dataset.phrase);}
+  function resetExtras(){const b=$('aiBox');b.hidden=true;b.innerHTML='';$('phChip').hidden=true;$('phChip').onclick=null;$('sheet').classList.remove('nomark');}
+  // Рамки: по одной на каждый непрерывный кусок фразы, по строкам (getClientRects).
+  function clearFrames(){document.querySelectorAll('.phframe').forEach(f=>f.remove());document.querySelectorAll('.w.inph').forEach(w=>w.classList.remove('inph'))}
+  function drawFrames(parts,color){
+    clearFrames(); if(!parts||parts.length<2)return;
+    parts.forEach(w=>w.classList.add('inph'));
+    const runs=[];let run=[];
+    parts.forEach(w=>{const all=[...w.closest('p').querySelectorAll('.w')];const prev=run.at(-1);
+      if(prev&&prev.closest('p')===w.closest('p')&&all.indexOf(w)===all.indexOf(prev)+1)run.push(w);else{if(run.length)runs.push(run);run=[w]}});
+    if(run.length)runs.push(run);
+    runs.forEach(r=>{try{const rg=document.createRange();rg.setStartBefore(r[0]);rg.setEndAfter(r.at(-1));
+      const lines=[];[...rg.getClientRects()].forEach(x=>{if(x.width<1)return;const l=lines.find(o=>Math.abs(o.top-x.top)<6);if(l){l.left=Math.min(l.left,x.left);l.right=Math.max(l.right,x.right);l.bottom=Math.max(l.bottom,x.bottom)}else lines.push({top:x.top,left:x.left,right:x.right,bottom:x.bottom})});
+      lines.forEach(l=>{const f=document.createElement('div');f.className='phframe';if(color)f.style.setProperty('--group-color',color);
+        f.style.left=(l.left+window.scrollX-4)+'px';f.style.top=(l.top+window.scrollY-3)+'px';f.style.width=(l.right-l.left+8)+'px';f.style.height=(l.bottom-l.top+6)+'px';document.body.appendChild(f)})}catch(_){}});
   }
-  function openSavedPhrase(el){const chosen=[...el.closest('p').querySelectorAll('.w')].filter(w=>w.dataset.phraseGroup===el.dataset.phraseGroup);openPhrase(chosen,rangeText(chosen[0],chosen.at(-1)),el.dataset.phrase);}
-  function openPhrase(chosen,text,key){
+  window.addEventListener('resize',()=>{if(!$('sheet').hidden&&currentAnchor){const el=currentAnchor;if(el.dataset.grp)drawFrames([...el.closest('p').querySelectorAll('.w')].filter(e=>e.dataset.grp===el.dataset.grp),el.style.getPropertyValue('--group-color'));else if(el.dataset.phrase&&!activePhrase)drawFrames(phraseParts(el),el.style.getPropertyValue('--group-color'));}});
+  function openPhrase(chosen,text,key,opts={}){
     if(closing)return;
-    document.querySelectorAll('.w.sel').forEach(w=>w.classList.remove('sel'));chosen.forEach(w=>w.classList.add('sel'));
-    currentAnchor=chosen[0];selKey=key;selTxt=text;activePhrase={key,text};selCtx=ctxOf(chosen[0]);fullCtx=ctxOf(chosen[0],true)?.ctx||'';selMeans=[];selForms=[];decided=false;sheetRequest++;
-    $('sWord').textContent=text;$('sForms').hidden=true;$('sAdj').hidden=true;$('sMeans').hidden=true;$('sTr').hidden=true;$('sInfo').hidden=true;$('sErr').hidden=true;$('selectPhrase').hidden=true;
+    document.querySelectorAll('.w.sel').forEach(w=>w.classList.remove('sel'));if(!opts.noScrim)chosen.forEach(w=>w.classList.add('sel'));
+    currentAnchor=chosen[0];selKey=key;selTxt=text;activePhrase={key,text};selCtx=ctxOf(chosen[0]);fullCtx=opts.ctx||ctxOf(chosen[0],true)?.ctx||'';selMeans=[];selForms=[];decided=false;sheetRequest++;resetExtras();clearFrames();
+    $('sWord').textContent=text.length>140?text.slice(0,137)+'…':text;$('sForms').hidden=true;$('sAdj').hidden=true;$('sMeans').hidden=true;$('sTr').hidden=true;$('sInfo').hidden=true;$('sErr').hidden=true;
     $('sKind').textContent='Фраза: перевод с учётом контекста';$('sDiag').textContent=hasVoice(key)?'Голос: есть запись':'Голос: прочитает телефон';updCur();updHint();
-    $('sheet').style.transform='';$('sheet').style.transition='';$('sheet').hidden=false;$('scrim').hidden=false;$('sMid').scrollTop=0;
-    requestTranslation('phrase');
+    // Длинный кусок (больше 6 слов) — это не «фраза для словарика»: только перевод, без отметок.
+    $('sheet').classList.toggle('nomark',chosen.length>6);
+    $('sheet').style.transform='';$('sheet').style.transition='';$('sheet').hidden=false;$('scrim').hidden=!!opts.noScrim;$('sMid').scrollTop=0;
+    if(opts.noScrim)drawFrames(chosen);
+    requestTranslation(selTxt,fullCtx);
   }
-  async function requestTranslation(kind){
-    if(!selKey||!store)return;const revision=sheetRequest,id=cur.id,input=kind==='phrase'?selTxt:fullCtx,context=fullCtx;
-    if(!input){$('translationResult').textContent='Не удалось определить предложение.';return;}
-    $('translationResult').textContent='Перевожу…';
-    try{const result=await ShelfTranslations.translate(store,translations,kind,id,input,context);if(revision!==sheetRequest)return;$('translationResult').textContent=result.translation+(result.notes?'\n'+result.notes:'');}
-    catch(e){if(revision===sheetRequest)$('translationResult').textContent=e.message||'Не удалось перевести. Попробуй ещё раз.';}
+  // Текст абзаца без кнопок озвучки + позиция слова в нём.
+  function paraText(p){const tw=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n,s='';const pos=new Map();
+    while((n=tw.nextNode())){if(n.parentElement&&n.parentElement.closest('.say'))continue;const w=n.parentElement&&n.parentElement.closest('.w');if(w&&!pos.has(w))pos.set(w,s.length);s+=n.nodeValue}return {s,pos}}
+  // Предложение(я), в которых лежит выделение: от начала предложения первого слова до конца предложения последнего.
+  function sentenceSpan(first,last){
+    const ps=[...document.querySelectorAll('#body p')],a=ps.indexOf(first.closest('p')),b=ps.indexOf(last.closest('p'));const out=[];
+    for(let i=a;i<=b;i++){const {s,pos}=paraText(ps[i]);let x=i===a?pos.get(first):0,y=i===b?pos.get(last)+last.textContent.length:s.length;
+      if(x==null)x=0;if(y==null)y=s.length;while(x>0&&!/[.!?]/.test(s[x-1]))x--;while(y<s.length&&!/[.!?]/.test(s[y-1]||''))y++;while(y<s.length&&/["'”’)]/.test(s[y]))y++;
+      out.push(s.slice(x,y))}
+    let c=out.join(' ').replace(/\s+/g,' ').trim();if(c.length>900)c=c.slice(0,900);return c}
+  // Обычное выделение текста → перевод. Долгое нажатие не открывает слово (на iOS оно не даёт click).
+  let selTimer=null,touching=false,lastSel='',fromSelection=false;
+  document.addEventListener('touchstart',()=>{touching=true},{passive:true,capture:true});
+  document.addEventListener('touchend',()=>{touching=false;if(selTimer){clearTimeout(selTimer);selTimer=setTimeout(handleSelection,350)}},{passive:true,capture:true});
+  document.addEventListener('touchcancel',()=>{touching=false},{passive:true,capture:true});
+  document.addEventListener('selectionchange',()=>{clearTimeout(selTimer);selTimer=setTimeout(handleSelection,700)});
+  function hasSel(){try{const s=getSelection();return !!(s&&!s.isCollapsed&&$('body').contains(s.anchorNode))}catch(_){return false}}
+  function selectedWords(){const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return null;const r=s.getRangeAt(0),art=$('body').querySelector('article');
+    if(!art||!art.contains(r.commonAncestorContainer))return null;const ws=[...art.querySelectorAll('.w')].filter(w=>{try{return r.intersectsNode(w)}catch(_){return false}});
+    if(!ws.length||!r.toString().trim())return null;
+    return ws}
+  function handleSelection(){
+    selTimer=null;if(touching){selTimer=setTimeout(handleSelection,400);return}
+    if(!store||closing)return;const ws=selectedWords();if(!ws)return;
+    const text=rangeText(ws[0],ws.at(-1)),ctx=sentenceSpan(ws[0],ws.at(-1)),sig=text+'|'+ctx;
+    if(sig===lastSel&&!$('sheet').hidden)return;lastSel=sig;
+    if(!$('sheet').hidden){fromSelection=false;if(closeSheet()===false)return;}
+    fromSelection=true;
+    if(ws.length===1){openSheet(ws[0],{noScrim:true});fromSelection=true;requestTranslation(ws[0].textContent,ctx,'В этом предложении');}
+    else openPhrase(ws,text,normalizePhrase(text),{noScrim:true,ctx});
   }
-  $('translateSentence').onclick=()=>requestTranslation('sentence');
+  function aiRender(r,label){
+    const box=$('aiBox');box.hidden=false;
+    const same=normalizePhrase(r.input)===normalizePhrase(r.ctx);
+    box.innerHTML=(label?'<div class="ai-lbl">'+esc(label)+'</div>':'')+'<div class="ai-main">'+esc(r.fragment_translation)+'</div>'+
+      (r.expression?'<div class="ai-expr">Выражение: <b>'+esc(r.expression.text)+'</b>'+(r.expression.meaning?' — '+esc(r.expression.meaning):'')+'</div>':'')+
+      (r.notes&&r.notes.length?'<ul>'+r.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+
+      (!same&&r.sentence_translation?'<div class="ai-sent"><span>Всё предложение</span>'+esc(r.sentence_translation)+'</div>':'');
+  }
+  async function requestTranslation(input,context,label){
+    if(!store||!cur)return;const revision=sheetRequest,id=cur.id,box=$('aiBox');
+    if(!input||!context){box.hidden=false;box.innerHTML='<div class="ai-err">Не удалось определить предложение.</div>';return;}
+    box.hidden=false;box.innerHTML='<div class="ai-wait">Перевожу…</div>';
+    try{const r=await ShelfTranslations.translate(store,translations,'sel',id,input,context);if(revision!==sheetRequest)return;aiRender(r,label);}
+    catch(e){if(revision!==sheetRequest)return;box.innerHTML='<div class="ai-err">'+esc(e.message||'Не удалось перевести.')+'</div>'+(e.detail?'<div class="ai-det">'+esc(e.detail)+'</div>':'')+'<button type="button" class="ai-retry" id="aiRetry">Повторить</button>';
+      $('aiRetry').onclick=()=>{if(revision===sheetRequest)requestTranslation(input,context,label)};}
+  }
 
   // Настройки — единственное место ввода ключей.
   const dialog=$('settingsDialog'),form=$('settingsForm');
@@ -389,14 +439,14 @@
       if(!repo.private)throw new Error('Репозиторий данных должен быть приватным. Проверь его видимость в GitHub.');
       const index=await test.read('texts/index.json');if(!Array.isArray(index))throw new Error('В texts/index.json должен быть список.');
       let msg='GitHub: подключено, репозиторий приватный. ';
-      if(c.geminiKey){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(c.model),{headers:{'x-goog-api-key':c.geminiKey}});if(!r.ok)throw new Error('GitHub подключён. Gemini: проверь ключ, регион и модель.');msg+='Gemini: ключ и модель доступны.';}else msg+='Для перевода введи ключ Gemini.';
+      if(c.geminiKey){try{const used=await ShelfTranslations.ping(test);msg+='Gemini: работает (модель '+used+').';}catch(g){msg+='Gemini: '+(g.message||'ошибка')+(g.detail?'\n'+g.detail:'');}}else msg+='Для перевода введи ключ Gemini.';
       $('settingsStatus').textContent=msg;
     }catch(e){$('settingsStatus').textContent=e.message||'Нет подключения. Проверь интернет.';}finally{test?.stop();}
   };
   (async()=>{
     if(!cfg.token||!cfg.owner){$('title').textContent='English Shelf';['addBox','expBox','textPick','stats'].forEach(id=>$(id).hidden=true);$('body').innerHTML='<div class="empty">Введи ключи в настройках ⚙, чтобы открыть свою библиотеку.</div>';return;}
     try{
-      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!phraseStart)render();}if(path==='translations.json')Object.assign(translations,value);}});
+      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!hasSel())render();}if(path==='translations.json')Object.assign(translations,value);}});
       db={doc:path=>({set:value=>writeDoc(path,value),update:value=>writeDoc(path,value)})};
       const repo=await store.request(store.url());if(!repo.private)throw new Error('Репозиторий данных должен быть приватным. Измени видимость в GitHub.');
       store.resume();

@@ -154,9 +154,9 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
       <span><i class="sw p"></i>«вроде знаю»</span>
       <span><i class="sw u"></i>«не знаю»</span>
     </div>
-    <div class="note">Нажми на любое слово: увидишь перевод и отметишь «знаю», «вроде знаю» или «не знаю». Отметки сохраняются, Claude их видит.</div>
+    <div class="note">Нажми на слово — увидишь перевод и отметишь его. Чтобы понять фразу или предложение, выдели его как обычный текст (долгое нажатие и ручки) — появится перевод с учётом контекста.</div>
   </header>
-  <div id="phraseBanner" class="empty" hidden>Нажми последнее слово фразы в этом же абзаце.<button id="cancelPhrase" class="btn" type="button">Отмена</button></div><div class="stats" id="stats" aria-live="polite"></div>
+  <div class="stats" id="stats" aria-live="polite"></div>
   <div class="audiobar" id="audioBar" hidden>
     <button class="btn primary" id="playAll" type="button">Слушать весь текст</button>
     <button class="btn" id="stopAll" type="button">Стоп</button>
@@ -203,9 +203,11 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
       <div class="forms" id="sForms" hidden></div>
     </div>
     <div class="sh-mid" id="sMid">
+      <button type="button" class="phchip" id="phChip" hidden></button>
+      <div class="aibox" id="aiBox" hidden role="status" aria-live="polite"></div>
       <div id="sAdj" hidden></div>
       <div class="tr" id="sTr"></div>
-      <div id="sMeans" role="group" aria-label="Значения"></div><div class="translate-tools"><button id="translateSentence" class="btn" type="button">Перевод предложения</button><button id="selectPhrase" class="btn" type="button">Выделить фразу</button><div id="translationResult" class="tr" role="status"></div></div>
+      <div id="sMeans" role="group" aria-label="Значения"></div>
     </div>
     <div class="sh-bot">
       <div class="sh-err" id="sErr" role="alert" hidden></div>
@@ -253,7 +255,7 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <label>Ключ Gemini<input name="geminiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <label>Модель Gemini<input name="model" required autocapitalize="none" spellcheck="false"></label>
 <div class="row"><button id="testConnection" class="btn" type="button">Проверить подключение</button><button class="btn primary" type="submit">Сохранить</button><button id="settingsClose" class="btn" type="button">Закрыть</button><button id="forgetKeys" class="btn" type="button">Забыть ключи</button></div>
-<p id="settingsStatus" class="status" role="status"></p><p class="note">Проверка проверит приватность репозитория, чтение списка и доступную модель Gemini без запроса перевода. Право записи проверяется при первом сохранении. При смене репозитория его очередь будет отдельной. «Забыть ключи» сохраняет неотправленные изменения для следующего входа.</p>
+<p id="settingsStatus" class="status" role="status" style="white-space:pre-wrap"></p><p class="note">Проверка подключается к GitHub и делает один короткий настоящий запрос к Gemini. Если что-то не так, покажет точную ошибку.</p>
 <a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
 <script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
 <script src="dictionaries.js"></script><script src="audio-map.js"></script><script src="storage.js"></script><script src="translations.js"></script><script src="app.js"></script></body></html>

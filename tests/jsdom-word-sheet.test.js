@@ -27,7 +27,7 @@ const domOptions={url:'https://tester.github.io/english-shelf/',runScripts:'dang
   const set=w.Storage.prototype.setItem;let revision=null;
   w.Storage.prototype.setItem=function(k,v){set.call(this,k,v);if(k.startsWith('englishShelf.outbox.v1:')){const p=JSON.parse(v)['marks.json'];if(p&&p.rev!==revision){revision=p.rev;writes.push(['set','marks/all',JSON.parse(JSON.stringify(p.data))])}}};
   w.fetch=async(url,init={})=>{
-    if(url.includes('generativelanguage.googleapis.com')){geminiCalls++;const req=JSON.parse(init.body);lastGemini=JSON.parse(req.contents[0].parts[0].text.slice(req.contents[0].parts[0].text.indexOf('{"input"')));if(failGemini)return response({},429);return response({candidates:[{content:{parts:[{text:JSON.stringify({translation:'Перевод: '+lastGemini.input,notes:'Пояснение по контексту'})}]}}]});}
+    if(url.includes('generativelanguage.googleapis.com')){geminiCalls++;const req=JSON.parse(init.body);const pt=req.contents[0].parts[0].text;lastGemini=pt.includes('{"fragment"')?JSON.parse(pt.slice(pt.indexOf('{"fragment"'))):{ping:true};if(failGemini)return response({error:{message:'Resource exhausted'}},429);if(lastGemini.ping)return response({candidates:[{content:{parts:[{text:'{"ok":true}'}]}}]});return response({candidates:[{content:{parts:[{text:'```json\n'+JSON.stringify({fragment_translation:'Перевод: '+lastGemini.fragment,expression:/at once/.test(lastGemini.fragment)?{text:'at once',meaning:'сразу'}:null,notes:['Пояснение по контексту'],sentence_translation:'Всё: '+lastGemini.sentence})+'\n```'}]}}]});}
     if(!url.includes('/contents/'))return response({private:true});
     const p=decodeURIComponent(url.split('/contents/')[1].split('?')[0]);
     if(init.method==='PUT'){files[p]=JSON.parse(Buffer.from(JSON.parse(init.body).content,'base64').toString('utf8'));return response({content:{sha:'next'}})}
@@ -133,22 +133,36 @@ const lastWrite=()=>writes[writes.length-1];
   ok(grouped.every(e=>e.classList.contains('linked'))&&grouped[0].style.getPropertyValue('--group-color')===grouped[1].style.getPropertyValue('--group-color'),'части связаны одним цветом');
   click(grouped[0]);ok(d.querySelectorAll('.w.sel').length===2,'p1 связан только внутри своего абзаца');
   ok(/найти в словаре/.test($('sTr').textContent),'glossary важнее общего словаря');click($('bClose'));await sleep(250);
-  click(word('garden'));click($('translateSentence'));await sleep(100);
-  ok(/Перевод/.test($('translationResult').textContent),'перевод предложения показан');
-  ok(geminiCalls===1&&lastGemini.input==='Mary looked at the garden.','переводится всё предложение');
-  click($('translateSentence'));await sleep(100);ok(geminiCalls===1,'кэш не делает повторный запрос');
-  ok(Object.keys(pendingPath('translations.json')).length===1,'кэш переводов в долговечной очереди');click($('bClose'));await sleep(250);
-  click(word('at')); // первое at в Mary looked at ...
+  // Перевод обычным выделением текста
+  const selectRange=(a,b)=>{const r=d.createRange();r.setStart(a.firstChild,1);r.setEnd(b.firstChild,Math.max(1,b.textContent.length-1));const s=w.getSelection();s.removeAllRanges();s.addRange(r);d.dispatchEvent(new w.Event('selectionchange'))};
+  const sg=[...d.querySelectorAll('#body .w')];const W=(t,from=0)=>sg.slice(from).find(e=>e.textContent===t);
+  selectRange(W('looked'),W('garden'));await sleep(900);
+  ok(!$('sheet').hidden&&$('scrim').hidden,'выделение открывает лист без затемнения (можно править выделение)');
+  ok($('sWord').textContent==='looked at the garden','границы расширены до целых слов: '+$('sWord').textContent);
+  ok(geminiCalls===1&&lastGemini.fragment==='looked at the garden'&&lastGemini.sentence==='Mary looked at the garden.','в Gemini ушли фрагмент и всё предложение');
+  ok(/Перевод: looked at the garden/.test($('aiBox').textContent)&&/Всё предложение/.test($('aiBox').textContent),'показан перевод фрагмента и всего предложения');
+  ok(Object.keys(pendingPath('translations.json')).length===1,'кэш переводов в долговечной очереди');
+  click($('bClose'));await sleep(250);ok(w.getSelection().isCollapsed,'закрытие снимает выделение');
+  selectRange(W('looked'),W('garden'));await sleep(900);ok(geminiCalls===1&&/Перевод/.test($('aiBox').textContent),'повторное выделение — из кэша');click($('bClose'));await sleep(250);
+  selectRange(W('garden'),W('garden'));await sleep(900);
+  ok($('sWord').textContent==='garden'&&/сад/.test($('sTr').textContent)&&/В этом предложении/.test($('aiBox').textContent),'одно слово: обычное окно слова + перевод по контексту');
   click($('bClose'));await sleep(250);
+  // целое длинное предложение: только перевод, без кнопок статуса
+  const p0=d.querySelectorAll('#body p')[0].querySelectorAll('.w');selectRange(p0[0],p0[8]);await sleep(900);
+  ok(d.getElementById('sheet').classList.contains('nomark'),'длинный кусок: без отметок');click($('bClose'));await sleep(250);
   const at=[...d.querySelectorAll('#body .w')].find(e=>e.textContent==='at'&&e.closest('p').textContent.includes('once'));
-  click(at);click($('selectPhrase'));ok($('sheet').hidden&&!$('phraseBanner').hidden,'режим выбора последнего слова');
-  click(word('once'));await sleep(100);ok($('sWord').textContent==='at once'&&/Перевод/.test($('translationResult').textContent),'фраза открылась и перевелась');
+  const once=[...d.querySelectorAll('#body .w')].find(e=>e.textContent==='once');
+  selectRange(at,once);await sleep(900);
+  ok($('sWord').textContent==='at once'&&/Выражение: at once — сразу/.test($('aiBox').textContent),'фраза: перевод и выражение');
   click($('bDk'));const phrase=lastWrite()[2].words['at once'];
   ok(phrase.kind==='phrase'&&phrase.s==='unknown'&&phrase.text==='t01'&&/at once/.test(phrase.ctx),'фраза сохраняется с kind/ctx/text');
   const linked=[...d.querySelectorAll('[data-phrase="at once"]')];ok(linked.length===2&&linked.every(e=>e.classList.contains('s-unknown')),'сохранённая фраза подсвечена как целое');
-  const calls=geminiCalls;click(linked[1]);await sleep(100);ok($('sWord').textContent==='at once'&&geminiCalls===calls,'нажатие любой части открывает фразу из кэша');
-  click($('bReset'));ok(lastWrite()[2].words['at once'].s==='none'&&!d.querySelector('[data-phrase="at once"]'),'удаление отметки фразы = none');
-  failGemini=true;click(word('xyzzq'));click($('translateSentence'));await sleep(100);ok(/Лимит Gemini/.test($('translationResult').textContent)&&!$('sheet').hidden,'лимит Gemini не закрывает окно');click($('bClose'));await sleep(250);failGemini=false;
+  click(linked[1]);ok($('sWord').textContent==='once'&&linked.every(e=>e.classList.contains('inph'))&&!$('phChip').hidden&&/at once/.test($('phChip').textContent),'тап по слову фразы: слово + рамка всей фразы + «Во фразе»');
+  const calls=geminiCalls;click($('phChip'));await sleep(100);ok($('sWord').textContent==='at once'&&geminiCalls===calls,'«Во фразе» открывает фразу из кэша');
+  click($('bReset'));ok(lastWrite()[2].words['at once'].s==='none'&&!d.querySelector('[data-phrase="at once"]')&&!d.querySelector('.inph'),'удаление отметки фразы = none, рамка снята');
+  const gp=[...d.querySelectorAll('#body [data-grp="p1"]')];click(gp[0]);ok(gp.slice(0,2).every(e=>e.classList.contains('inph')),'фразовый глагол: рамка вокруг обеих частей');click($('bClose'));await sleep(250);
+  ok(!d.querySelector('.inph'),'рамка снимается при закрытии');
+  failGemini=true;{const f=[...d.querySelectorAll('#body .w')];selectRange(f.find(e=>e.textContent==='xyzzq'),f.find(e=>e.textContent==='word'))};await sleep(900);ok(/Лимит Gemini/.test($('aiBox').textContent)&&/код 429/.test($('aiBox').textContent)&&!!$('aiRetry')&&!$('sheet').hidden,'лимит Gemini: понятная ошибка с кодом и «Повторить»');click($('bClose'));await sleep(250);failGemini=false;
   // Переполнение localStorage не должно незаметно закрыть несохранённый выбор.
   const normalSet=w.Storage.prototype.setItem;
   w.Storage.prototype.setItem=function(k,v){if(k.startsWith('englishShelf.outbox.v1:'))throw new Error('quota');return normalSet.call(this,k,v)};
