@@ -64,7 +64,8 @@
     q.review.sort((a,b)=>dayKey(data.cards[a.id].due).localeCompare(dayKey(data.cards[b.id].due))||hash(a.id+today)-hash(b.id+today));
     // Новые: тип карточки (прямые раньше обратных), затем порядок добавления.
     // В режиме «оба» — порядок добавления (прямая и обратная одного слова рядом, вторая откладывается до завтра).
-    q.fresh.sort((a,b)=>(a.m.t||0)-(b.m.t||0)||'frd'.indexOf(a.dir)-'frd'.indexOf(b.dir));
+    const lat=i=>(data.cards[i.id]&&data.cards[i.id].later)||0; // «пока не учить» — в конец очереди новых
+    q.fresh.sort((a,b)=>(lat(a)?1:0)-(lat(b)?1:0)||lat(a)-lat(b)||(a.m.t||0)-(b.m.t||0)||'frd'.indexOf(a.dir)-'frd'.indexOf(b.dir));
     if(s.dir==='stage'){const ff=q.fresh.filter(i=>i.dir==='f'),fr=q.fresh.filter(i=>i.dir!=='f');q.fresh=intersperse(ff,fr);} // новые английские и открывшиеся русские — вперемешку
     const revLeft=Math.max(0,s.reviewsPerDay-revToday);
     q.review=q.review.slice(0,revLeft);
@@ -74,7 +75,7 @@
     // Основная очередь строится раз в день (как в Anki), чтобы новые были равномерно распределены среди повторений.
     const sig=today+'|'+s.newMix+'|'+s.dir;
     if(!mainOrder||mainSig!==sig){const seq=s.newMix==='after'?[...q.review,...q.fresh]:s.newMix==='before'?[...q.fresh,...q.review]:intersperse(q.review,q.fresh);mainOrder=new Map(seq.map((it,i)=>[it.id,i]));mainSig=sig;}
-    const ord=it=>mainOrder.has(it.id)?mainOrder.get(it.id):1e6+(it.dir!=='f'?5e5:0)+((it.m.t||0)/1e13);
+    const ord=it=>mainOrder.has(it.id)&&!(data.cards[it.id]&&data.cards[it.id].later)?mainOrder.get(it.id):1e6+(it.dir!=='f'?5e5:0)+((it.m.t||0)/1e13);
     const main=[...q.review,...q.fresh].sort((a,b)=>ord(a)-ord(b));
     return {q,main,nw:q.fresh.length,lrn:q.learn.length+q.ahead.length,rev:q.review.length,total:items.length,susp,buried,newToday,revToday};
   }
@@ -111,11 +112,12 @@
     const tag=(it.unlock&&!st?'<span class="cd-tag new">новая · '+(it.dir==='d'?'пояснение → англ':'рус → англ')+'</span>':'')+(it.unlock&&!st?'':!st?'<span class="cd-tag new">новая</span>':(st.state===2?'<span class="cd-tag rev">повторение</span>':st.state===3?'<span class="cd-tag lrn">забытая</span>':'<span class="cd-tag lrn">изучаемая</span>'));
     box.innerHTML='<div class="cd-card">'+tag+(r&&r.leech?'<span class="cd-leech" title="Пиявка: забыта много раз">🩸 пиявка</span>':'')+front+'<div class="cd-back" id="cdBack" hidden></div></div>'+
       '<div class="cd-actions" id="cdActions"><button class="bclose cd-showbtn" id="cdShow" type="button">Показать ответ</button></div>'+
-      '<div class="cd-more"><button type="button" class="btn" id="cdBury">Отложить до завтра</button><button type="button" class="btn" id="cdSusp">Приостановить</button>'+(st?'<button type="button" class="btn" id="cdForget">Сбросить в новые</button>':'')+'</div>';
+      '<div class="cd-more">'+(!st?'<button type="button" class="btn" id="cdLater">Пока не учить</button>':'')+'<button type="button" class="btn" id="cdBury">Отложить до завтра</button><button type="button" class="btn" id="cdSusp">Приостановить</button>'+(st?'<button type="button" class="btn" id="cdForget">Сбросить в новые</button>':'')+'</div>';
     const say=()=>api.say(it.key);if($('cdSay'))$('cdSay').onclick=say;
     if(it.dir==='f'&&settings().autoplay)say();
     shownAt=Date.now();
     $('cdShow').onclick=()=>reveal(it,full,chosen);
+    if($('cdLater'))$('cdLater').onclick=()=>{mainOrder=null;manual(it,{later:Date.now()},'Слово ушло в конец очереди новых');};
     $('cdBury').onclick=()=>manual(it,{bury:dayKey(new Date())},'Отложено до завтра');
     $('cdSusp').onclick=()=>manual(it,{susp:true},'Приостановлено. Вернуть — в настройках карточек.');
     if($('cdForget'))$('cdForget').onclick=()=>{undo.push({id:it.id,prev:rec(it)});save(it.id,{key:it.key,dir:it.dir,reset:true,t:Date.now()});show();};

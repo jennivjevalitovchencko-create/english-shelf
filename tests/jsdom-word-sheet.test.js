@@ -189,6 +189,9 @@ const lastWrite=()=>writes[writes.length-1];
   const cnt=()=>[...$('cdCounts').children].map(e=>+e.textContent);const c0=cnt();
   ok(c0[0]>0&&c0[1]===0&&c0[2]===0,'новые карточки собраны из отметок: '+c0.join('/'));
   ok(!!d.querySelector('.cd-word')&&!!$('cdShow')&&!d.querySelector('.cd-r'),'лицо карточки: слово, кнопка «Показать ответ»');
+  {const w0=d.querySelector('.cd-word').firstChild.textContent;ok(!!$('cdLater'),'у новой карточки есть «Пока не учить»');click($('cdLater'));await sleep(80);
+   const w1=d.querySelector('.cd-word')&&d.querySelector('.cd-word').firstChild.textContent;const fq=w.ShelfCards.counts().q.fresh;
+   ok(w1!==w0&&fq[fq.length-1].key===w0,'«Пока не учить»: слово ушло в конец очереди новых');click($('cdUndo'));await sleep(80);}
   const firstWord=d.querySelector('.cd-word').firstChild.textContent;
   click($('cdShow'));await sleep(50);
   const rb=[...d.querySelectorAll('.cd-r')];ok(rb.length===4&&/Снова/.test(rb[0].textContent)&&/1 мин/.test(rb[0].textContent)&&/10 мин/.test(rb[2].textContent),'четыре кнопки с интервалами: '+rb.map(b=>b.textContent).join(' | '));
