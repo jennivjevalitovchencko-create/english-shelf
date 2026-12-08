@@ -11,13 +11,13 @@
   'use strict';
   const F=root.FSRS;
   const DAY_START_H=4, LEARN_AHEAD_MS=20*60000, CAP_MS=60000;
-  const DEF={newPerDay:20,reviewsPerDay:200,retention:0.9,dir:'f',autoplay:true,newMix:'mix',buryNew:true,buryReviews:false,leechThreshold:8,leechAction:'tag'};
+  const DEF={newPerDay:20,reviewsPerDay:200,retention:0.9,dir:'stage',expl:'ru',autoplay:true,newMix:'mix',buryNew:true,buryReviews:false,leechThreshold:8,leechAction:'tag'};
   let api=null, data={cards:{},settings:{}}, revlog={}, scheduler=null, current=null, shown=false, undo=[], extraNew=0, extraDay='', shownAt=0;
   let mainOrder=null, mainDay='', mainSig='';
   const $=id=>document.getElementById(id);
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  function settings(){const s={...DEF,...(data.settings||{})};if(!data.settings||!data.settings.dir)s.dir=s.reverse?'both':'f';return s}
-  function makeScheduler(){const s=settings();scheduler=F.fsrs(F.generatorParameters({enable_fuzz:true,enable_short_term:true,request_retention:Math.min(0.97,Math.max(0.7,Number(s.retention)||0.9)),learning_steps:['1m','10m'],relearning_steps:['10m'],maximum_interval:36500}));}
+  function settings(){const s={...DEF,...(data.settings||{})};if(!data.settings||!data.settings.dir)s.dir=s.reverse?'stage':DEF.dir;return s}
+  function makeScheduler(){const s=settings();const w=Array.isArray(s.w)&&s.w.length>=19&&s.w.every(x=>typeof x==='number'&&isFinite(x))?s.w:undefined;scheduler=F.fsrs(F.generatorParameters({...(w?{w}:{}),enable_fuzz:true,enable_short_term:true,request_retention:Math.min(0.97,Math.max(0.7,Number(s.retention)||0.9)),learning_steps:['1m','10m'],relearning_steps:['10m'],maximum_interval:36500}));}
   // «День» как в Anki: начинается в 4 утра по местному времени.
   function dayKey(d){const x=new Date(+new Date(d)-DAY_START_H*3600000);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
   function toCard(c){return {...c,due:new Date(c.due),last_review:c.last_review?new Date(c.last_review):undefined}}
@@ -27,11 +27,17 @@
   const IN_DECK={unknown:1,passive:1,active:1};
   function deck(){
     const marks=api.marks(),s=settings(),out=[];
-    Object.entries(marks).forEach(([key,m])=>{if(!m||!IN_DECK[m.s])return;
-      if(s.dir!=='r')out.push({id:key+'|f',key,dir:'f',m});if(s.dir!=='f')out.push({id:key+'|r',key,dir:'r',m});});
+    // Одна карточка на основную форму слова (tyres → tyre); при совпадении берём самую свежую отметку.
+    const byBase={};Object.entries(marks).forEach(([k,m])=>{if(!m||!IN_DECK[m.s])return;const b=api.base?api.base(k):k;if(!byBase[b]||(m.t||0)>(byBase[b].t||0))byBase[b]={...m,orig:k};});
+    Object.entries(byBase).forEach(([key,m])=>{if(m.orig!==key)['f','r'].forEach(d=>{const o=data.cards[m.orig+'|'+d];if(o&&!data.cards[key+'|'+d])data.cards[key+'|'+d]={...o,key};});
+      if(s.dir!=='r')out.push({id:key+'|f',key,dir:'f',m});
+      if(s.dir==='r'||s.dir==='both')out.push({id:key+'|r',key,dir:'r',m});
+      // «Знакомство → заучивание»: обратная карточка открывается, когда прямая перешла в повторение (не в тот же день).
+      else if(s.dir==='stage'&&unlocked(key))out.push({id:key+'|r',key,dir:'r',m,unlock:true});});
     return out;
   }
   const rec=it=>data.cards[it.id]||null;
+  function unlocked(key){const r=data.cards[key+'|r'];if(r&&r.state!=null&&!r.reset)return true;const f=data.cards[key+'|f'];return !!(f&&!f.reset&&f.state===2&&f.last_review&&dayKey(f.last_review)<dayKey(new Date()))}
   function stateOf(it){const c=rec(it);return c&&c.state!=null&&!c.reset?c:null}
   const live=()=>Object.values(revlog).filter(r=>r&&!r.undone);
   function todayLog(){const t=dayKey(new Date());return live().filter(r=>dayKey(r.at)===t)}
@@ -56,6 +62,7 @@
     // Новые: тип карточки (прямые раньше обратных), затем порядок добавления.
     // В режиме «оба» — порядок добавления (прямая и обратная одного слова рядом, вторая откладывается до завтра).
     q.fresh.sort((a,b)=>(a.m.t||0)-(b.m.t||0)||(a.dir===b.dir?0:a.dir==='f'?-1:1));
+    if(s.dir==='stage'){const ff=q.fresh.filter(i=>i.dir==='f'),fr=q.fresh.filter(i=>i.dir==='r');q.fresh=intersperse(ff,fr);} // новые английские и открывшиеся русские — вперемешку
     const revLeft=Math.max(0,s.reviewsPerDay-revToday);
     q.review=q.review.slice(0,revLeft);
     let newLeft=Math.max(0,s.newPerDay+(extraDay===today?extraNew:0)-newToday);
@@ -75,6 +82,9 @@
     const parts=key.split(/\s+/);
     return esc(ctx).replace(/[A-Za-z]+(?:['’][A-Za-z]+)?/g,w=>{const k=api.keyOf(w);const hit=parts.length===1?k===key:parts.includes(w.toLowerCase())||parts.includes(k);return hit?(blank?'<span class="cz">_____</span>':'<b class="cw">'+w+'</b>'):w});
   }
+  // На лицевой стороне «рус → англ» не должно быть подсказки по-английски (ни самого слова, ни его форм).
+  function hideEn(text,it){const t=String(text).replace(/^[A-Za-z][A-Za-z' -]*\s+[–-]\s+/,'');const keys=[it.key,it.m.orig].filter(Boolean);
+    return esc(t).replace(/[A-Za-z]+(?:['’][A-Za-z]+)?/g,w=>{const lw=w.toLowerCase(),k=api.keyOf(w);return keys.some(x=>x===lw||x===k||x.split(' ').includes(lw)||lw.startsWith(x.slice(0,Math.max(4,x.length-2))))?'<span class="cz">___</span>':w})}
   async function meaning(it){const t=await api.translationOf(it.key,it.m);const chosen=it.m.m?String(it.m.m).split(' | ').filter(Boolean):[];return {full:t,chosen}}
   async function show(){
     const box=$('cardsBox');if(!box)return;current=next();shown=false;badge();
@@ -87,11 +97,14 @@
       return;
     }
     const it=current,{full,chosen}=await meaning(it);if(it!==current)return;
+    const sx=settings();let defFront=null;
+    if(it.dir==='r'&&sx.expl!=='ru'&&api.hasAI()){defFront=await api.cachedDef(it.key);if(!defFront){box.innerHTML='<div class="cd-card"><div class="cd-note">Готовлю пояснение…</div></div>';try{defFront=await api.define(it.key,it.m.ctx||'')}catch(_){defFront=null}if(it!==current)return;}}
     const ctx=it.m.ctx||'',st=stateOf(it),r=rec(it);
     const front=it.dir==='f'
       ?'<div class="cd-word">'+esc(api.display(it.key))+'<button class="ico cd-say" id="cdSay" type="button" aria-label="Произнести">🔊</button></div>'+(ctx?'<div class="cd-ctx">'+markCtx(ctx,it.key,false)+'</div>':'')
-      :'<div class="cd-kind">Вспомни по-английски</div><div class="cd-ru">'+esc(chosen[0]?api.plain(chosen[0]):(api.firstMeaning(full)||'—'))+'</div>'+(ctx?'<div class="cd-ctx">'+markCtx(ctx,it.key,true)+'</div>':'');
-    const tag=!st?'<span class="cd-tag new">новая</span>':(st.state===2?'<span class="cd-tag rev">повторение</span>':st.state===3?'<span class="cd-tag lrn">забытая</span>':'<span class="cd-tag lrn">изучаемая</span>');
+      :(defFront?'<div class="cd-kind">Какое это слово?</div><div class="cd-def">'+(defFront.pos?'<i>'+esc(defFront.pos)+'</i> ':'')+markCtx(defFront.definition,it.key,true)+'</div>'
+        :'<div class="cd-kind">Вспомни по-английски</div><div class="cd-ru">'+hideEn(chosen[0]?api.plain(chosen[0]):(api.firstMeaning(full)||'—'),it)+'</div>')+(ctx?'<div class="cd-ctx">'+markCtx(ctx,it.key,true)+'</div>':'');
+    const tag=(it.unlock&&!st?'<span class="cd-tag new">новая · рус → англ</span>':'')+(it.unlock&&!st?'':!st?'<span class="cd-tag new">новая</span>':(st.state===2?'<span class="cd-tag rev">повторение</span>':st.state===3?'<span class="cd-tag lrn">забытая</span>':'<span class="cd-tag lrn">изучаемая</span>'));
     box.innerHTML='<div class="cd-card">'+tag+(r&&r.leech?'<span class="cd-leech" title="Пиявка: забыта много раз">🩸 пиявка</span>':'')+front+'<div class="cd-back" id="cdBack" hidden></div></div>'+
       '<div class="cd-actions" id="cdActions"><button class="bclose cd-showbtn" id="cdShow" type="button">Показать ответ</button></div>'+
       '<div class="cd-more"><button type="button" class="btn" id="cdBury">Отложить до завтра</button><button type="button" class="btn" id="cdSusp">Приостановить</button>'+(st?'<button type="button" class="btn" id="cdForget">Сбросить в новые</button>':'')+'</div>';
@@ -111,9 +124,12 @@
     back.innerHTML=(it.dir==='r'?'<div class="cd-word">'+esc(api.display(it.key))+'<button class="ico cd-say" id="cdSay2" type="button" aria-label="Произнести">🔊</button></div>':'')+
       (forms?'<div class="cd-forms">'+esc(forms)+'</div>':'')+
       (chosen.length?'<div class="cd-chosen"><span>Ты отмечала значение:</span>'+chosen.map(x=>'<div>'+api.fmtMean(x)+'</div>').join('')+'</div>':'')+
-      '<div class="cd-tr">'+(full?api.fmtAll(full):'<span class="cd-note">Перевода пока нет — выдели слово в тексте, чтобы получить перевод.</span>')+'</div>'+
+      (settings().expl!=='ru'&&api.hasAI()?'<div class="cd-def" id="cdDef"><span class="cd-note">Готовлю пояснение…</span></div>':'')+
+      (settings().expl==='en'&&api.hasAI()?'<details class="cd-rutr"><summary>Перевод на русский</summary><div class="cd-tr">'+(full?api.fmtAll(full):'—')+'</div></details>'
+        :'<div class="cd-tr">'+(full?api.fmtAll(full):'<span class="cd-note">Перевода пока нет — выдели слово в тексте, чтобы получить перевод.</span>')+'</div>')+
       (it.m.text&&api.textTitle(it.m.text)?'<div class="cd-src">'+esc(api.textTitle(it.m.text))+'</div>':'');
     if($('cdSay2')){$('cdSay2').onclick=()=>api.say(it.key);if(settings().autoplay)api.say(it.key);}
+    if($('cdDef'))api.define(it.key,it.m.ctx||'').then(d=>{if(it!==current||!$('cdDef'))return;$('cdDef').innerHTML=(d.pos?'<i>'+esc(d.pos)+'</i> ':'')+markCtx(d.definition,it.key,false)+(d.examples.length?'<ul>'+d.examples.map(x=>'<li>'+markCtx(x,it.key,false)+'</li>').join('')+'</ul>':'');}).catch(e=>{if($('cdDef'))$('cdDef').innerHTML='<span class="cd-note">Пояснение не получилось: '+esc(e.message||'ошибка')+'</span>';});
     const now=new Date(),st=stateOf(it),c=st?toCard(st):F.createEmptyCard(now),pre=scheduler.repeat(c,now);
     const B=[[1,'Снова','again'],[2,'Трудно','hard'],[3,'Хорошо','good'],[4,'Легко','easy']];
     $('cdActions').innerHTML='<div class="cd-rate">'+B.map(([r,l,cls])=>'<button type="button" class="cd-r '+cls+'" data-r="'+r+'"><small>'+fmtIv(+pre[r].card.due-+now)+'</small>'+l+'</button>').join('')+'</div>';
@@ -158,14 +174,14 @@
   }
   function settingsForm(){
     const s=settings(),f=$('cdSetForm');if(!f)return;const e=f.elements;
-    e.newPerDay.value=s.newPerDay;e.reviewsPerDay.value=s.reviewsPerDay;e.dir.value=s.dir;e.retention.value=Math.round(s.retention*100);e.autoplay.checked=!!s.autoplay;
+    e.newPerDay.value=s.newPerDay;e.reviewsPerDay.value=s.reviewsPerDay;e.dir.value=s.dir;e.expl.value=s.expl;e.retention.value=Math.round(s.retention*100);e.autoplay.checked=!!s.autoplay;
     e.newMix.value=s.newMix;e.buryNew.checked=!!s.buryNew;e.buryReviews.checked=!!s.buryReviews;e.leechAction.value=s.leechAction;
     const n=Object.values(data.cards).filter(x=>x.susp).length;$('cdUnsusp').hidden=!n;$('cdUnsusp').textContent='Вернуть приостановленные ('+n+')';
   }
   function bind(){
     $('cdUndo').onclick=doUndo;
     $('cdSetForm').onsubmit=e=>{e.preventDefault();const f=e.target.elements,num=(v,a,b,d)=>Math.max(a,Math.min(b,parseInt(v,10)||d));
-      const s={newPerDay:num(f.newPerDay.value,0,999,20),reviewsPerDay:num(f.reviewsPerDay.value,0,9999,200),dir:f.dir.value,retention:num(f.retention.value,70,97,90)/100,autoplay:f.autoplay.checked,newMix:f.newMix.value,buryNew:f.buryNew.checked,buryReviews:f.buryReviews.checked,leechThreshold:8,leechAction:f.leechAction.value,t:Date.now()};
+      const s={newPerDay:num(f.newPerDay.value,0,999,20),reviewsPerDay:num(f.reviewsPerDay.value,0,9999,200),dir:f.dir.value,expl:f.expl.value,w:(data.settings&&data.settings.w)||undefined,retention:num(f.retention.value,70,97,90)/100,autoplay:f.autoplay.checked,newMix:f.newMix.value,buryNew:f.buryNew.checked,buryReviews:f.buryReviews.checked,leechThreshold:8,leechAction:f.leechAction.value,t:Date.now()};
       data.settings=s;api.store().enqueue('cards.json',{settings:s});makeScheduler();mainOrder=null;$('cdSetMsg').textContent='Сохранено';setTimeout(()=>$('cdSetMsg').textContent='',1500);show();};
     $('cdUnsusp').onclick=()=>{Object.entries(data.cards).forEach(([id,x])=>{if(x.susp)save(id,{...x,susp:false,t:Date.now()})});settingsForm();show();};
     document.addEventListener('keydown',e=>{if(!document.body.classList.contains('mode-cards')||e.target.closest('input,textarea,select'))return;
@@ -176,5 +192,5 @@
   function init(a,file,log){api=a;data={cards:(file&&file.cards)||{},settings:(file&&file.settings)||{}};revlog=log||{};makeScheduler();bind();settingsForm();badge();}
   function synced(value){if(!value)return;const pend=api.store().pending['cards.json'];const v=pend?ShelfStorage.merge('cards.json',value,pend.data):value;data={cards:v.cards||{},settings:v.settings||{}};makeScheduler();settingsForm();if(!document.body.classList.contains('mode-cards'))badge();}
   function syncedLog(value){if(value)Object.assign(revlog,value)}
-  root.ShelfCards={init,show,badge,synced,syncedLog,dayKey,counts,intersperse,leechMet,_data:()=>data,_revlog:()=>revlog};
+  root.ShelfCards={unlocked,init,show,badge,synced,syncedLog,dayKey,counts,intersperse,leechMet,_data:()=>data,_revlog:()=>revlog};
 })(window);

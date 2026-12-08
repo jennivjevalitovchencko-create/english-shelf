@@ -452,11 +452,20 @@
     marks:()=>MK, keyOf, store:()=>store, fmtAll, fmtMean,
     display:k=>k, textTitle:id=>{const t=texts.find(x=>x.id===id);return t?t.title:''},
     forms:k=>IRR[k]?IRR[k].parts:'',
-    plain:x=>String(x).replace(/^(сущ\.|гл\.|прил\.|нареч\.|предл\.|мест\.|союз|межд\.|числ\.)\s*/,'').replace(/\s*\([^()]*\)/g,'').replace(/^\d\)\s*/,'').trim(),
+    plain:x=>String(x).replace(/^[A-Za-z][A-Za-z' -]*\s+[–-]\s+/,'').replace(/^(сущ\.|гл\.|прил\.|нареч\.|предл\.|мест\.|союз|межд\.|числ\.)\s*/,'').replace(/\s*\([^()]*\)/g,'').replace(/^\d\)\s*/,'').trim(),
     firstMeaning:t=>{if(!t)return '';const ms=meansOf(t);return cardsApi.plain(ms[0]||splitTop(t)[0]||'')},
     say:k=>{if(!sayWord(k,k))speakLines([k])},
+    define:(k,ctx)=>ShelfTranslations.define(store,translations,k,ctx),
+    cachedDef:k=>ShelfTranslations.cachedDef(translations,k),
+    hasAI:()=>{const c=store&&store.cfg;return !!(c&&(c.groqKey||c.geminiKey))},
+    // Основная форма для карточки: tyres → tyre (по словарю «tyre – шина», лемме или простому -s/-es/-ies).
+    base:k=>{const D=DICT||{};const d=D[k];const m=d&&d.match(/^([a-z][a-z' -]*?)\s+[–-]\s+/i);if(m&&m[1].toLowerCase()!==k&&!/\s/.test(k)===!/\s/.test(m[1]))return m[1].toLowerCase();
+      const L=lemOf(k);if(L&&L!==k)return L;
+      if(/[^s]s$/.test(k)&&!d){for(const b of [k.replace(/ies$/,'y'),k.replace(/es$/,''),k.slice(0,-1)])if(b!==k&&(D[b]||hasVoice(b)))return b;}
+      return k},
     async translationOf(key,m){
       if(DICT&&DICT[key])return DICT[key];
+      if(m&&m.orig&&DICT&&DICT[m.orig])return DICT[m.orig];
       const ir=IRR[key];if(ir&&DICT&&DICT[ir.base])return DICT[ir.base];
       const g=await glossFor(m&&m.text);if(g&&g[key]&&g[key].ru)return g[key].ru;
       const tr=Object.values(translations).filter(x=>x&&normalizePhrase(x.input||'')===key).sort((x,y)=>(y.t||0)-(x.t||0))[0];

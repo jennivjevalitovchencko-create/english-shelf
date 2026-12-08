@@ -54,7 +54,7 @@
     }
     async remote(path,missing=false) {
       try {
-        const f=await this.request(this.url(path)+'?ref='+encodeURIComponent(this.cfg.branch));
+        const f=await this.request(this.url(path)+'?ref='+encodeURIComponent(this.cfg.branch)+'&_='+Date.now(),{cache:'no-store'});
         let value;
         if(f.content) value=decode(f.content);
         else if(f.size>1000000) {
@@ -112,7 +112,7 @@
               this.refresh();
               if(this.pending[path]&&this.pending[path].rev===op.rev) {const next={...this.pending};delete next[path];this.persist(next);}
               this.onSynced(path,value);sent=true;break;
-            } catch(e) {if(![409,422].includes(e.status)||attempt===3)throw e;}
+            } catch(e) {if(![409,422].includes(e.status)||attempt===3)throw e;await new Promise(r=>setTimeout(r,700*(attempt+1)+Math.random()*400));}
           }
           if(!sent)throw new Error('Конфликт сохранения. Повторю.');
         }
