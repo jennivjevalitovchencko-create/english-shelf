@@ -62,7 +62,7 @@ body.mode-cards #textPick,body.mode-cards #title,body.mode-cards #doneBadge,body
 .cd-chosen span{display:block;font-size:12px;color:var(--muted)}
 .cd-tr .ex{font-size:14px;color:var(--muted);font-style:italic}
 .cd-src{display:none} /* источник (книга) остаётся в разметке, но не показывается — её просьба */
-.cd-actions{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);box-shadow:0 -10px 12px -6px var(--bg)}
+.cd-actions{position:sticky;bottom:0;padding:12px 0 calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%)}
 .cd-rate{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .cd-r{min-height:58px;border-radius:12px;border:1.5px solid;background:transparent;color:var(--fg);font:inherit;font-size:15px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
 .cd-r small{font-size:12px;font-weight:500;color:var(--muted)}
