@@ -98,7 +98,7 @@
     }
     const it=current,{full,chosen}=await meaning(it);if(it!==current)return;
     const sx=settings();let defFront=null;
-    if(it.dir==='r'&&sx.expl!=='ru'&&api.hasAI()){defFront=await api.cachedDef(it.key);if(!defFront){box.innerHTML='<div class="cd-card"><div class="cd-note">Готовлю пояснение…</div></div>';try{defFront=await api.define(it.key,it.m.ctx||'')}catch(_){defFront=null}if(it!==current)return;}}
+    if(false&&it.dir==='r'&&sx.expl!=='ru'&&api.hasAI()){ // лицевая «рус → англ» всегда по-русски (её просьба); пояснение — только на оборотеdefFront=await api.cachedDef(it.key);if(!defFront){box.innerHTML='<div class="cd-card"><div class="cd-note">Готовлю пояснение…</div></div>';try{defFront=await api.define(it.key,it.m.ctx||'')}catch(_){defFront=null}if(it!==current)return;}}
     const ctx=it.m.ctx||'',st=stateOf(it),r=rec(it);
     const front=it.dir==='f'
       ?'<div class="cd-word">'+esc(api.display(it.key))+'<button class="ico cd-say" id="cdSay" type="button" aria-label="Произнести">🔊</button></div>'+(ctx?'<div class="cd-ctx">'+markCtx(ctx,it.key,false)+'</div>':'')
