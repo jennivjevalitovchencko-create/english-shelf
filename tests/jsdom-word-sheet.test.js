@@ -199,9 +199,13 @@ const lastWrite=()=>writes[writes.length-1];
   ok(cnt()[1]===1&&cnt()[0]===c0[0]-1,'счётчики: новых меньше, изучаемых 1');
   ok(!$('cdUndo').hidden,'можно отменить');click($('cdUndo'));await sleep(80);
   ok((pendingPath('cards.json').cards||{})[firstWord+'|f'].reset===true&&cnt()[0]===c0[0],'отмена возвращает карточку в новые');
-  const f=$('cdSetForm');f.elements.reverse.checked=true;f.elements.newPerDay.value='200';f.dispatchEvent(new w.Event('submit',{cancelable:true}));await sleep(80);
+  const f=$('cdSetForm');f.elements.dir.value='both';f.elements.newPerDay.value='200';f.dispatchEvent(new w.Event('submit',{cancelable:true}));await sleep(80);
   ok(cnt()[0]===c0[0]*2||cnt()[0]>c0[0],'обратные карточки добавляются: '+cnt()[0]);
-  ok(pendingPath('cards.json').settings.reverse===true,'настройки карточек сохраняются');
+  ok(pendingPath('cards.json').settings.dir==='both','настройки карточек сохраняются');
+  f.elements.dir.value='r';f.dispatchEvent(new w.Event('submit',{cancelable:true}));await sleep(80);ok(/Вспомни по-английски/.test($('cardsBox').textContent),'направление рус→англ: на лицевой стороне русский');
+  ok(w.ShelfCards.intersperse(['r1','r2','r3','r4'],['n1','n2']).join(',')==='r1,n1,r2,r3,n2,r4','новые равномерно среди повторений (Intersperser из Anki)');
+  ok(w.ShelfCards.leechMet(8,8)&&!w.ShelfCards.leechMet(9,8)&&w.ShelfCards.leechMet(12,8)&&!w.ShelfCards.leechMet(7,8),'порог пиявки: 8, затем каждые 4 (как в Anki)');
+  const rl=Object.values(pendingPath('revlog.json')||{});ok(rl.length>=1&&rl.some(e=>e.r===3&&e.type===0&&e.ms>=0)&&rl.some(e=>e.undone),'журнал ответов: запись и отметка отмены');
   // знаю → уходит из колоды
   click($('tabRead'));await sleep(100);ok(!d.body.classList.contains('mode-cards'),'назад к чтению');
   // Отдельная сессия с действительно пустым начальным index.

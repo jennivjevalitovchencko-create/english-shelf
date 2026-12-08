@@ -74,3 +74,10 @@ body.mode-cards #textPick,body.mode-cards #title,body.mode-cards #doneBadge,body
 .cd-set form{display:flex;flex-direction:column;gap:10px;margin-top:8px}
 .cd-set input[type=number]{width:80px;font:inherit;font-size:16px;margin-left:8px;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .cd-set .chk{display:flex;gap:8px;align-items:center}
+
+.cd-more{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cd-more .btn{font-size:14px;min-height:40px;padding:6px 10px}
+.cd-leech{position:absolute;top:10px;left:14px;font-size:12px;color:var(--c-unk)}
+.cd-stats{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.6}
+.cd-stats summary{cursor:pointer;font-weight:600;min-height:32px}
+.cd-set select{font:inherit;font-size:15px;margin-left:8px;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 6px;max-width:100%}
+#cdNote{min-height:20px;margin-top:6px;font-size:14px;color:var(--accent)}

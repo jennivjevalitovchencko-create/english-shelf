@@ -476,13 +476,13 @@
   (async()=>{
     if(!cfg.token||!cfg.owner){$('title').textContent='English Shelf';['addBox','expBox','textPick','stats'].forEach(id=>$(id).hidden=true);$('body').innerHTML='<div class="empty">Введи ключи в настройках ⚙, чтобы открыть свою библиотеку.</div>';return;}
     try{
-      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!hasSel())render();}if(path==='translations.json')Object.assign(translations,value);if(path==='cards.json')ShelfCards.synced(value);if(path==='marks.json')ShelfCards.badge();}});
+      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!hasSel())render();}if(path==='translations.json')Object.assign(translations,value);if(path==='cards.json')ShelfCards.synced(value);if(path==='revlog.json')ShelfCards.syncedLog(value);if(path==='marks.json')ShelfCards.badge();}});
       db={doc:path=>({set:value=>writeDoc(path,value),update:value=>writeDoc(path,value)})};
       const repo=await store.request(store.url());if(!repo.private)throw new Error('Репозиторий данных должен быть приватным. Измени видимость в GitHub.');
       store.resume();
-      const [index,marksFile,pos,cache,cardsFile]=await Promise.all([store.read('texts/index.json'),store.read('marks.json',true),store.read('state/pos.json',true),store.read('translations.json',true),store.read('cards.json',true)]);
+      const [index,marksFile,pos,cache,cardsFile,revFile]=await Promise.all([store.read('texts/index.json'),store.read('marks.json',true),store.read('state/pos.json',true),store.read('translations.json',true),store.read('cards.json',true),store.read('revlog.json',true)]);
       if(!Array.isArray(index))throw new Error('В texts/index.json должен быть список текстов.');
-      texts=index.sort((a,b)=>(a.order||0)-(b.order||0));marks=marksFile?.words||{};rebuildMK();translations=cache||{};ShelfCards.init(cardsApi,cardsFile);
+      texts=index.sort((a,b)=>(a.order||0)-(b.order||0));marks=marksFile?.words||{};rebuildMK();translations=cache||{};ShelfCards.init(cardsApi,cardsFile,revFile);
       const local=lsGet();POS=pos&&local?((local.t||0)>(pos.t||0)?local:pos):(pos||local);
       if(!texts.length){$('title').textContent='Пока нет текстов';$('body').innerHTML='<div class="empty">Добавь свой текст ниже или импортируй экспорт в приватный репозиторий.</div>';return;}
       const saved=POS&&texts.find(t=>t.id===POS.text),first=saved||texts.find(t=>!t.read&&!t.checked)||texts[0];

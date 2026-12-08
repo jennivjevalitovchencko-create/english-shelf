@@ -2,7 +2,7 @@
 <title>English Shelf</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="extras.css?v=20261205g">
+<link rel="stylesheet" href="extras.css?v=20261208b">
 <style>
 /* Layout: one reading column, sticky status bar, bottom sheet for word actions */
 :root{
@@ -160,21 +160,33 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
   <section id="cardsView" hidden>
     <div class="cd-top"><div class="cd-counts" id="cdCounts" aria-label="Новые, изучаемые, повторить"></div><button class="btn" id="cdUndo" type="button" hidden>↶ Отменить</button></div>
     <div id="cardsBox" aria-live="polite"></div>
+    <div class="cd-note" id="cdNote" role="status" aria-live="polite"></div>
+    <details class="cd-stats"><summary>Статистика</summary><div id="cdStats"></div></details>
     <details class="cd-help"><summary>Как это работает (как в Anki)</summary>
-      <p><b>Колода</b> собирается сама из слов и фраз, отмеченных «Не знаю», «Вроде знаю» и «Знаю пассивно». Отметила «Знаю» — карточка уходит из колоды.</p>
-      <p><b>Цифры сверху:</b> <span class="cn-new">синяя</span> — новые на сегодня, <span class="cn-lrn">красная</span> — изучаемые (сейчас запоминаешь), <span class="cn-rev">зелёная</span> — повторения, которые пора сделать.</p>
-      <p><b>Путь карточки:</b> новая → изучаемая (шаги 1 мин и 10 мин в тот же день) → на повторении (через дни, недели, месяцы). Ошиблась на повторении — карточка становится «забытой» и снова проходит короткий шаг 10 мин.</p>
-      <p><b>Кнопки:</b> «Снова» — не вспомнила (честно жми, это нормально); «Трудно» — вспомнила с трудом; «Хорошо» — вспомнила; «Легко» — сразу и без усилий. Над кнопкой написано, когда карточка вернётся.</p>
-      <p><b>Как считаются интервалы:</b> алгоритм FSRS (он же в современной Anki) запоминает для каждой карточки «устойчивость» памяти и «сложность» и назначает повтор на момент, когда вероятность вспомнить падает примерно до 90% — так повторов меньше, а помнишь дольше.</p>
-      <p><b>День</b> начинается в 4:00. Новые выдаются после повторений; лимит новых в день — в настройках ниже.</p>
+      <p><b>Колода</b> собирается сама из слов и фраз с отметками «Не знаю», «Вроде знаю», «Знаю пассивно». Отметила «Знаю» — карточка уходит из колоды (прогресс сохраняется). Слово — это «заметка» Anki, прямая и обратная карточки — два «типа карточек» одной заметки.</p>
+      <p><b>Цифры сверху:</b> <span class="cn-new">синяя</span> — новые на сегодня, <span class="cn-lrn">красная</span> — изучаемые и забытые (короткие шаги сегодня), <span class="cn-rev">зелёная</span> — повторения, которые пора сделать.</p>
+      <p><b>Путь карточки:</b> новая → изучаемая: шаги 1 мин и 10 мин в тот же день («Снова» возвращает на первый шаг, «Трудно» — повтор шага, «Хорошо» — следующий шаг, «Легко» — сразу на повторение) → на повторении (дни, недели, месяцы) → ошиблась на повторении — «забытая»: шаг 10 мин, потом снова повторение с меньшим интервалом.</p>
+      <p><b>Кнопки:</b> «Снова» — не вспомнила (жми честно, это нормально); «Трудно» — вспомнила с большим трудом; «Хорошо» — вспомнила; «Легко» — сразу, без усилий. Над кнопкой — когда карточка вернётся.</p>
+      <p><b>Интервалы — FSRS</b> (тот же алгоритм, что в Anki). Для каждой карточки он хранит «устойчивость» (через сколько дней вероятность вспомнить упадёт до 90%) и «сложность» (1–10). Каждый ответ их меняет: «Хорошо» увеличивает устойчивость, «Снова» резко уменьшает. Повтор назначается как раз тогда, когда вероятность вспомнить падает до желаемого запоминания (90%). К интервалу добавляется небольшой разброс («fuzz»), чтобы повторения не собирались в один день.</p>
+      <p><b>Порядок показа</b> как в Anki: сначала изучаемые, у которых подошло время; потом повторения вперемешку с новыми (новые равномерно распределяются среди повторений); если всё сделано — изучаемые, до которых осталось меньше 20 минут. Новые — в порядке, в каком ты их отмечала.</p>
+      <p><b>Лимиты:</b> 20 новых и 200 повторений в день; новые тоже считаются в лимит повторений. <b>День</b> начинается в 4:00.</p>
+      <p><b>Пиявка 🩸</b> — карточка, которую ты забыла на повторении 8 раз (потом каждые 4). Её стоит разобрать отдельно: придумать пример, связать с похожим словом.</p>
+      <p><b>Под карточкой:</b> «Отложить до завтра» (bury), «Приостановить» (suspend — не показывать, пока не вернёшь), «Сбросить в новые» (forget). «↶ Отменить» отменяет последний ответ.</p>
+      <p>Каждый ответ записывается в журнал (как revlog в Anki) — по нему статистика, а позже можно подобрать параметры FSRS под твою память.</p>
     </details>
     <details class="cd-set"><summary>Настройки карточек</summary>
       <form id="cdSetForm">
-        <label>Новых в день <input name="newPerDay" type="number" min="0" max="200" inputmode="numeric"></label>
+        <label>Новых в день <input name="newPerDay" type="number" min="0" max="999" inputmode="numeric"></label>
+        <label>Повторений в день <input name="reviewsPerDay" type="number" min="0" max="9999" inputmode="numeric"></label>
         <label>Желаемое запоминание, % <input name="retention" type="number" min="70" max="97" inputmode="numeric"></label>
-        <label class="chk"><input name="reverse" type="checkbox"> Обратные карточки (рус → англ: вспомнить слово самой)</label>
+        <label>Новые и повторения <select name="newMix"><option value="mix">вперемешку (как в Anki)</option><option value="after">новые после повторений</option><option value="before">новые до повторений</option></select></label>
+        <label>Лицевая сторона <select name="dir"><option value="f">английский → вспомни перевод</option><option value="r">русский → вспомни английское слово</option><option value="both">оба направления (две карточки на слово)</option></select></label>
+        <label class="chk"><input name="buryNew" type="checkbox"> Оба направления: вторую новую карточку слова — на завтра</label>
+        <label class="chk"><input name="buryReviews" type="checkbox"> Оба направления: второе повторение слова — на завтра</label>
+        <label>Пиявки <select name="leechAction"><option value="tag">только помечать (как в Anki)</option><option value="suspend">приостанавливать</option></select></label>
         <label class="chk"><input name="autoplay" type="checkbox"> Озвучивать слово автоматически</label>
         <button class="btn" type="submit">Сохранить</button> <span class="status" id="cdSetMsg"></span>
+        <button class="btn" type="button" id="cdUnsusp" hidden>Вернуть приостановленные</button>
       </form>
     </details>
   </section>
@@ -282,4 +294,4 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <p id="settingsStatus" class="status" role="status" style="white-space:pre-wrap"></p><p class="note">Проверка подключается к GitHub и делает один короткий настоящий запрос к Gemini. Если что-то не так, покажет точную ошибку.</p>
 <a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
 <script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
-<script src="dictionaries.js?v=20261205g"></script><script src="audio-map.js?v=20261205g"></script><script src="storage.js?v=20261205g"></script><script src="translations.js?v=20261205g"></script><script src="vendor/ts-fsrs.umd.js?v=20261205g"></script><script src="cards.js?v=20261205g"></script><script src="app.js?v=20261205g"></script></body></html>
+<script src="dictionaries.js?v=20261208b"></script><script src="audio-map.js?v=20261208b"></script><script src="storage.js?v=20261208b"></script><script src="translations.js?v=20261208b"></script><script src="vendor/ts-fsrs.umd.js?v=20261208b"></script><script src="cards.js?v=20261208b"></script><script src="app.js?v=20261208b"></script></body></html>
