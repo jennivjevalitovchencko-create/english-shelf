@@ -210,6 +210,11 @@ const lastWrite=()=>writes[writes.length-1];
    D.cards[k+'|f'].last_review=y;ok(w.ShelfCards.unlocked(k),'на следующий день обратная карточка открыта');delete D.cards[k+'|f'];}
   f.elements.dir.value='f';f.elements.expl.value='en';f.dispatchEvent(new w.Event('submit',{cancelable:true}));await sleep(80);
   click($('cdShow'));await sleep(150);ok(/means something simple/.test($('cdDef').textContent)&&/every day/.test($('cdDef').textContent)&&!!d.querySelector('.cd-rutr'),'пояснение на английском на обороте, перевод — по нажатию');
+  f.elements.dir.value='r';f.elements.expl.value='en';f.dispatchEvent(new w.Event('submit',{cancelable:true}));await sleep(120);
+  {const q=w.ShelfCards.counts().q.fresh;ok(q.some(i=>i.dir==='r')&&q.some(i=>i.dir==='d'),'две отдельные карточки: рус → англ и пояснение → англ');}
+  ok(/Вспомни по-английски/.test($('cardsBox').textContent),'карточка рус → англ: лицевая по-русски даже при пояснении на английском');
+  click($('cdShow'));await sleep(80);click(d.querySelector('.cd-r[data-r="3"]'));await sleep(200);
+  ok(/Какое это слово\?/.test($('cardsBox').textContent)||w.ShelfCards._data().cards[Object.keys(w.ShelfCards._data().cards).find(k=>k.endsWith('|d'))||'']?.bury,'карточка «пояснение → слово»: лицевая — английское определение (или отложена до завтра как родственная)');
   const defs=Object.values(pendingPath('translations.json')).filter(e=>e.kind==='def');ok(defs.length===1,'пояснение сохранено (повторно не запрашивается)');
   ok(w.ShelfCards.intersperse(['r1','r2','r3','r4'],['n1','n2']).join(',')==='r1,n1,r2,r3,n2,r4','новые равномерно среди повторений (Intersperser из Anki)');
   ok(w.ShelfCards.leechMet(8,8)&&!w.ShelfCards.leechMet(9,8)&&w.ShelfCards.leechMet(12,8)&&!w.ShelfCards.leechMet(7,8),'порог пиявки: 8, затем каждые 4 (как в Anki)');

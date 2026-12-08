@@ -2,7 +2,7 @@
 <title>English Shelf</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="extras.css?v=20261208g">
+<link rel="stylesheet" href="extras.css?v=20261208h">
 <style>
 /* Layout: one reading column, sticky status bar, bottom sheet for word actions */
 :root{
@@ -170,7 +170,7 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
       <p><b>Интервалы — FSRS</b> (тот же алгоритм, что в Anki). Для каждой карточки он хранит «устойчивость» (через сколько дней вероятность вспомнить упадёт до 90%) и «сложность» (1–10). Каждый ответ их меняет: «Хорошо» увеличивает устойчивость, «Снова» резко уменьшает. Повтор назначается как раз тогда, когда вероятность вспомнить падает до желаемого запоминания (90%). К интервалу добавляется небольшой разброс («fuzz»), чтобы повторения не собирались в один день.</p>
       <p><b>Порядок показа</b> как в Anki: сначала изучаемые, у которых подошло время; потом повторения вперемешку с новыми (новые равномерно распределяются среди повторений); если всё сделано — изучаемые, до которых осталось меньше 20 минут. Новые — в порядке, в каком ты их отмечала.</p>
       <p><b>Лимиты:</b> 20 новых и 200 повторений в день; новые тоже считаются в лимит повторений. <b>День</b> начинается в 4:00.</p>
-      <p><b>Знакомство → заучивание</b> (по умолчанию): сначала слово идёт карточкой «английский → вспомни значение». Когда ты начинаешь его узнавать и карточка переходит в повторение, на следующий день открывается вторая карточка «русский → вспомни слово». Новые английские и открывшиеся русские карточки идут вперемешку. Прогресс у них отдельный.</p>
+      <p><b>Знакомство → заучивание</b> (по умолчанию): сначала слово идёт карточкой «английский → вспомни значение». Когда ты начинаешь его узнавать и карточка переходит в повторение, на следующий день открывается карточка «русский → вспомни слово», а если включено пояснение на английском — ещё и отдельная карточка «английское пояснение → вспомни слово» (у каждой своё расписание; в один день вторая новая откладывается на завтра). Новые английские и открывшиеся русские карточки идут вперемешку. Прогресс у них отдельный.</p>
       <p><b>Пиявка 🩸</b> — карточка, которую ты забыла на повторении 8 раз (потом каждые 4). Её стоит разобрать отдельно: придумать пример, связать с похожим словом.</p>
       <p><b>Под карточкой:</b> «Отложить до завтра» (bury), «Приостановить» (suspend — не показывать, пока не вернёшь), «Сбросить в новые» (forget). «↶ Отменить» отменяет последний ответ.</p>
       <p>Каждый ответ записывается в журнал (как revlog в Anki) — по нему статистика, а позже можно подобрать параметры FSRS под твою память.</p>
@@ -296,4 +296,4 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <p id="settingsStatus" class="status" role="status" style="white-space:pre-wrap"></p><p class="note">Проверка подключается к GitHub и делает один короткий настоящий запрос к Gemini. Если что-то не так, покажет точную ошибку.</p>
 <a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
 <script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
-<script src="dictionaries.js?v=20261208g"></script><script src="audio-map.js?v=20261208g"></script><script src="storage.js?v=20261208g"></script><script src="translations.js?v=20261208g"></script><script src="vendor/ts-fsrs.umd.js?v=20261208g"></script><script src="cards.js?v=20261208g"></script><script src="app.js?v=20261208g"></script></body></html>
+<script src="dictionaries.js?v=20261208h"></script><script src="audio-map.js?v=20261208h"></script><script src="storage.js?v=20261208h"></script><script src="translations.js?v=20261208h"></script><script src="vendor/ts-fsrs.umd.js?v=20261208h"></script><script src="cards.js?v=20261208h"></script><script src="app.js?v=20261208h"></script></body></html>

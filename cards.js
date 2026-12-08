@@ -33,11 +33,14 @@
       if(s.dir!=='r')out.push({id:key+'|f',key,dir:'f',m});
       if(s.dir==='r'||s.dir==='both')out.push({id:key+'|r',key,dir:'r',m});
       // «Знакомство → заучивание»: обратная карточка открывается, когда прямая перешла в повторение (не в тот же день).
-      else if(s.dir==='stage'&&unlocked(key))out.push({id:key+'|r',key,dir:'r',m,unlock:true});});
+      else if(s.dir==='stage'&&unlocked(key))out.push({id:key+'|r',key,dir:'r',m,unlock:true});
+      // При пояснении на английском — ещё отдельная карточка «пояснение → слово» (своё расписание), открывается вместе с «рус → англ».
+      if(s.expl!=='ru'&&api.hasAI()&&(s.dir==='r'||s.dir==='both'||(s.dir==='stage'&&unlocked(key))))out.push({id:key+'|d',key,dir:'d',m,unlock:s.dir==='stage'});});
     return out;
   }
   const rec=it=>data.cards[it.id]||null;
-  function unlocked(key){const r=data.cards[key+'|r'];if(r&&r.state!=null&&!r.reset)return true;const f=data.cards[key+'|f'];return !!(f&&!f.reset&&f.state===2&&f.last_review&&dayKey(f.last_review)<dayKey(new Date()))}
+  const deckIds=()=>new Set(deck().map(i=>i.id));
+  function unlocked(key){for(const d of ['r','d']){const r=data.cards[key+'|'+d];if(r&&r.state!=null&&!r.reset)return true;}const f=data.cards[key+'|f'];return !!(f&&!f.reset&&f.state===2&&f.last_review&&dayKey(f.last_review)<dayKey(new Date()))}
   function stateOf(it){const c=rec(it);return c&&c.state!=null&&!c.reset?c:null}
   const live=()=>Object.values(revlog).filter(r=>r&&!r.undone);
   function todayLog(){const t=dayKey(new Date());return live().filter(r=>dayKey(r.at)===t)}
@@ -61,8 +64,8 @@
     q.review.sort((a,b)=>dayKey(data.cards[a.id].due).localeCompare(dayKey(data.cards[b.id].due))||hash(a.id+today)-hash(b.id+today));
     // Новые: тип карточки (прямые раньше обратных), затем порядок добавления.
     // В режиме «оба» — порядок добавления (прямая и обратная одного слова рядом, вторая откладывается до завтра).
-    q.fresh.sort((a,b)=>(a.m.t||0)-(b.m.t||0)||(a.dir===b.dir?0:a.dir==='f'?-1:1));
-    if(s.dir==='stage'){const ff=q.fresh.filter(i=>i.dir==='f'),fr=q.fresh.filter(i=>i.dir==='r');q.fresh=intersperse(ff,fr);} // новые английские и открывшиеся русские — вперемешку
+    q.fresh.sort((a,b)=>(a.m.t||0)-(b.m.t||0)||'frd'.indexOf(a.dir)-'frd'.indexOf(b.dir));
+    if(s.dir==='stage'){const ff=q.fresh.filter(i=>i.dir==='f'),fr=q.fresh.filter(i=>i.dir!=='f');q.fresh=intersperse(ff,fr);} // новые английские и открывшиеся русские — вперемешку
     const revLeft=Math.max(0,s.reviewsPerDay-revToday);
     q.review=q.review.slice(0,revLeft);
     let newLeft=Math.max(0,s.newPerDay+(extraDay===today?extraNew:0)-newToday);
@@ -71,7 +74,7 @@
     // Основная очередь строится раз в день (как в Anki), чтобы новые были равномерно распределены среди повторений.
     const sig=today+'|'+s.newMix+'|'+s.dir;
     if(!mainOrder||mainSig!==sig){const seq=s.newMix==='after'?[...q.review,...q.fresh]:s.newMix==='before'?[...q.fresh,...q.review]:intersperse(q.review,q.fresh);mainOrder=new Map(seq.map((it,i)=>[it.id,i]));mainSig=sig;}
-    const ord=it=>mainOrder.has(it.id)?mainOrder.get(it.id):1e6+(it.dir==='r'?5e5:0)+((it.m.t||0)/1e13);
+    const ord=it=>mainOrder.has(it.id)?mainOrder.get(it.id):1e6+(it.dir!=='f'?5e5:0)+((it.m.t||0)/1e13);
     const main=[...q.review,...q.fresh].sort((a,b)=>ord(a)-ord(b));
     return {q,main,nw:q.fresh.length,lrn:q.learn.length+q.ahead.length,rev:q.review.length,total:items.length,susp,buried,newToday,revToday};
   }
@@ -98,13 +101,14 @@
     }
     const it=current,{full,chosen}=await meaning(it);if(it!==current)return;
     const sx=settings();let defFront=null;
-    if(false&&it.dir==='r'&&sx.expl!=='ru'&&api.hasAI()){ // лицевая «рус → англ» всегда по-русски (её просьба); пояснение — только на оборотеdefFront=await api.cachedDef(it.key);if(!defFront){box.innerHTML='<div class="cd-card"><div class="cd-note">Готовлю пояснение…</div></div>';try{defFront=await api.define(it.key,it.m.ctx||'')}catch(_){defFront=null}if(it!==current)return;}}
+    // Карточка «английское пояснение → слово» (dir d): лицевая — английское определение со скрытым словом. «Рус → англ» (dir r) — всегда русский.
+    if(it.dir==='d'&&api.hasAI()){defFront=await api.cachedDef(it.key);if(!defFront){box.innerHTML='<div class="cd-card"><div class="cd-note">Готовлю пояснение…</div></div>';try{defFront=await api.define(it.key,it.m.ctx||'')}catch(_){defFront=null}if(it!==current)return;}}
     const ctx=it.m.ctx||'',st=stateOf(it),r=rec(it);
     const front=it.dir==='f'
       ?'<div class="cd-word">'+esc(api.display(it.key))+'<button class="ico cd-say" id="cdSay" type="button" aria-label="Произнести">🔊</button></div>'+(ctx?'<div class="cd-ctx">'+markCtx(ctx,it.key,false)+'</div>':'')
       :(defFront?'<div class="cd-kind">Какое это слово?</div><div class="cd-def">'+(defFront.pos?'<i>'+esc(defFront.pos)+'</i> ':'')+markCtx(defFront.definition,it.key,true)+'</div>'
         :'<div class="cd-kind">Вспомни по-английски</div><div class="cd-ru">'+hideEn(chosen[0]?api.plain(chosen[0]):(api.firstMeaning(full)||'—'),it)+'</div>')+(ctx?'<div class="cd-ctx">'+markCtx(ctx,it.key,true)+'</div>':'');
-    const tag=(it.unlock&&!st?'<span class="cd-tag new">новая · рус → англ</span>':'')+(it.unlock&&!st?'':!st?'<span class="cd-tag new">новая</span>':(st.state===2?'<span class="cd-tag rev">повторение</span>':st.state===3?'<span class="cd-tag lrn">забытая</span>':'<span class="cd-tag lrn">изучаемая</span>'));
+    const tag=(it.unlock&&!st?'<span class="cd-tag new">новая · '+(it.dir==='d'?'пояснение → англ':'рус → англ')+'</span>':'')+(it.unlock&&!st?'':!st?'<span class="cd-tag new">новая</span>':(st.state===2?'<span class="cd-tag rev">повторение</span>':st.state===3?'<span class="cd-tag lrn">забытая</span>':'<span class="cd-tag lrn">изучаемая</span>'));
     box.innerHTML='<div class="cd-card">'+tag+(r&&r.leech?'<span class="cd-leech" title="Пиявка: забыта много раз">🩸 пиявка</span>':'')+front+'<div class="cd-back" id="cdBack" hidden></div></div>'+
       '<div class="cd-actions" id="cdActions"><button class="bclose cd-showbtn" id="cdShow" type="button">Показать ответ</button></div>'+
       '<div class="cd-more"><button type="button" class="btn" id="cdBury">Отложить до завтра</button><button type="button" class="btn" id="cdSusp">Приостановить</button>'+(st?'<button type="button" class="btn" id="cdForget">Сбросить в новые</button>':'')+'</div>';
@@ -121,7 +125,7 @@
   function reveal(it,full,chosen){
     if(shown||it!==current)return;shown=true;const back=$('cdBack');back.hidden=false;
     const forms=api.forms(it.key);
-    back.innerHTML=(it.dir==='r'?'<div class="cd-word">'+esc(api.display(it.key))+'<button class="ico cd-say" id="cdSay2" type="button" aria-label="Произнести">🔊</button></div>':'')+
+    back.innerHTML=(it.dir!=='f'?'<div class="cd-word">'+esc(api.display(it.key))+'<button class="ico cd-say" id="cdSay2" type="button" aria-label="Произнести">🔊</button></div>':'')+
       (forms?'<div class="cd-forms">'+esc(forms)+'</div>':'')+
       (chosen.length?'<div class="cd-chosen"><span>Ты отмечала значение:</span>'+chosen.map(x=>'<div>'+api.fmtMean(x)+'</div>').join('')+'</div>':'')+
       (settings().expl!=='ru'&&api.hasAI()?'<div class="cd-def" id="cdDef"><span class="cd-note">Готовлю пояснение…</span></div>':'')+
@@ -150,8 +154,9 @@
     revlog[lid]=entry;api.store().enqueue('revlog.json',{[lid]:entry});
     const buried=[];
     // Родственные карточки (прямая/обратная) — отложить до завтра, если включено.
-    const sib=it.dir==='f'?it.key+'|r':it.key+'|f',sr=data.cards[sib]||null,sst=sr&&sr.state!=null&&!sr.reset?sr:null;
-    if(s.dir==='both'&&((!sst&&s.buryNew)||(sst&&sst.state===2&&s.buryReviews))&&!(sr&&sr.bury===dayKey(at))){buried.push({id:sib,prev:sr});save(sib,{...(sr||{key:it.key,dir:sib.slice(-1)}),bury:dayKey(at),t:Date.now()});}
+    ['f','r','d'].filter(d=>d!==it.dir).forEach(d=>{const sib=it.key+'|'+d,sr=data.cards[sib]||null,sst=sr&&sr.state!=null&&!sr.reset?sr:null;
+      if(!deckIds().has(sib))return;
+      if(((!sst&&s.buryNew)||(sst&&sst.state===2&&s.buryReviews))&&!(sr&&sr.bury===dayKey(at))){buried.push({id:sib,prev:sr});save(sib,{...(sr||{key:it.key,dir:d}),bury:dayKey(at),t:Date.now()});}});
     undo.push({id:it.id,prev,lid,buried});if(undo.length>30)undo.shift();
     save(it.id,obj);
     if(leechNow)note(s.leechAction==='suspend'?'Карточка стала «пиявкой» и приостановлена — разбери это слово отдельно.':'Карточка стала «пиявкой» 🩸 — забыта уже '+card.lapses+' раз. Стоит разобрать слово отдельно.');
