@@ -2,7 +2,7 @@
 <title>English Shelf</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="extras.css?v=20261209a">
+<link rel="stylesheet" href="extras.css?v=20261209b">
 <style>
 /* Layout: one reading column, sticky status bar, bottom sheet for word actions */
 :root{
@@ -31,7 +31,7 @@ h1{font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.2;margi
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{display:inline-block;width:22px;height:14px;border-radius:3px}
 .sw.l{background:var(--learn)} .sw.n{border-bottom:2px dotted var(--new);border-radius:0;height:10px} .sw.u{background:var(--unknown)} .sw.p{background:var(--passive)} .sw.a{border-bottom:2px dotted var(--act);border-radius:0;height:10px}
-.stats{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.stats{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
 .stats b{font-weight:600}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 article{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px 18px;font-family:var(--serif);font-size:19px;line-height:1.75}
@@ -142,12 +142,26 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 </style>
 
 <div class="wrap">
+  <div class="topbar" id="topbar">
+    <div class="tabs" role="tablist"><button type="button" role="tab" id="tabRead" class="tab on" aria-selected="true">Чтение</button><button type="button" role="tab" id="tabCards" class="tab" aria-selected="false">Карточки <span class="tabn" id="tabCardsN" hidden></span></button></div>
+    <div class="tb-right">
+      <button id="marksToggle" class="ico tb-btn" type="button" aria-pressed="false" aria-label="Скрыть метки в тексте" title="Метки в тексте"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="eye-o" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eye-o" cx="12" cy="12" r="3"/><path class="eye-x" d="M3 3l18 18"/></svg></button>
+      <button id="menuOpen" class="ico tb-btn" type="button" aria-expanded="false" aria-controls="menuPanel" aria-label="Меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+    <div class="menu" id="menuPanel" hidden>
+      <div class="menu-h">Отображение</div>
+      <label class="chk"><input type="checkbox" id="mMarks"> Показывать метки слов в тексте</label>
+      <label class="menu-sel">Пояснение слова в тексте<select id="mExpl"><option value="ru">русский перевод</option><option value="en">на английском (перевод на русский — по кнопке)</option><option value="both">английское пояснение + русский перевод</option></select></label>
+      <div class="menu-h">Подключение</div>
+      <button id="settingsOpen" class="btn" type="button">⚙ Ключи и подключение (GitHub, Groq, Gemini)</button>
+    </div>
+  </div>
   <header>
-    <div class="tabs" role="tablist"><button type="button" role="tab" id="tabRead" class="tab on" aria-selected="true">📖 Чтение</button><button type="button" role="tab" id="tabCards" class="tab" aria-selected="false">🗂 Карточки <span class="tabn" id="tabCardsN" hidden></span></button></div>
-    <div class="row"><div class="eyebrow">Английский · чтение</div><button id="settingsOpen" class="btn settings-gear" type="button" aria-label="Настройки">⚙ Настройки</button></div><div id="syncStatus" class="status" role="status">Сохранено</div>
+    <div id="syncStatus" class="status" role="status">Сохранено</div>
     <select id="textPick" aria-label="Выбрать текст"></select>
     <h1 id="title">Загружаю тексты…</h1>
     <div id="doneBadge" style="font-size:14px;font-weight:600;color:var(--known)"></div>
+    <div class="stats" id="stats" aria-live="polite"></div>
     <div class="legend">
       <span><i class="sw l"></i>учу сейчас</span>
       <span><i class="sw n"></i>новое слово</span>
@@ -192,7 +206,6 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
       </form>
     </details>
   </section>
-  <div class="stats" id="stats" aria-live="polite"></div>
   <div class="audiobar" id="audioBar" hidden>
     <button class="btn primary" id="playAll" type="button">Слушать весь текст</button>
     <button class="btn" id="stopAll" type="button">Стоп</button>
@@ -291,7 +304,6 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <label>Ветка<input name="branch" value="main" required autocapitalize="none" spellcheck="false"></label>
 <label>Токен GitHub<input name="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <label>Ключ Groq (быстрый перевод, первым)<input name="groqKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-<label>Пояснение слова в тексте <select name="readerExpl"><option value="ru">русский перевод</option><option value="en">на английском (перевод на русский — по кнопке)</option><option value="both">английское пояснение + русский перевод</option></select></label>
 <label>Модель Groq<input name="groqModel" autocapitalize="none" spellcheck="false"></label>
 <label>Ключ Gemini<input name="geminiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <label>Модель Gemini<input name="model" required autocapitalize="none" spellcheck="false"></label>
@@ -299,4 +311,4 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <p id="settingsStatus" class="status" role="status" style="white-space:pre-wrap"></p><p class="note">Проверка подключается к GitHub и делает один короткий настоящий запрос к Gemini. Если что-то не так, покажет точную ошибку.</p>
 <a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
 <script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
-<script src="dictionaries.js?v=20261209a"></script><script src="audio-map.js?v=20261209a"></script><script src="storage.js?v=20261209a"></script><script src="translations.js?v=20261209a"></script><script src="vendor/ts-fsrs.umd.js?v=20261209a"></script><script src="cards.js?v=20261209a"></script><script src="app.js?v=20261209a"></script></body></html>
+<script src="dictionaries.js?v=20261209b"></script><script src="audio-map.js?v=20261209b"></script><script src="storage.js?v=20261209b"></script><script src="translations.js?v=20261209b"></script><script src="vendor/ts-fsrs.umd.js?v=20261209b"></script><script src="cards.js?v=20261209b"></script><script src="app.js?v=20261209b"></script></body></html>

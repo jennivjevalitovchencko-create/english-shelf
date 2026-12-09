@@ -134,6 +134,13 @@ const lastWrite=()=>writes[writes.length-1];
   ok(grouped.every(e=>e.classList.contains('linked'))&&grouped[0].style.getPropertyValue('--group-color')===grouped[1].style.getPropertyValue('--group-color'),'части связаны одним цветом');
   click(grouped[0]);ok(d.querySelectorAll('.w.sel').length===2,'p1 связан только внутри своего абзаца');
   ok(/найти в словаре/.test($('sTr').textContent),'glossary важнее общего словаря');click($('bClose'));await sleep(250);
+  // Верхняя полоса: метки и меню
+  click($('marksToggle'));ok(d.body.classList.contains('nomarks')&&w.localStorage.getItem('englishShelf.hideMarks')==='1','👁 скрывает все метки в тексте');
+  click($('menuOpen'));ok(!$('menuPanel').hidden&&$('mMarks').checked===false,'меню ☰ открывается, переключатель меток в нём синхронен');
+  $('mMarks').checked=true;$('mMarks').dispatchEvent(new w.Event('change'));ok(!d.body.classList.contains('nomarks'),'метки снова видны из меню');
+  $('mExpl').value='both';$('mExpl').dispatchEvent(new w.Event('change'));ok(JSON.parse(w.localStorage.getItem('englishShelf.config.v1')).readerExpl==='both','пояснение в тексте настраивается из меню');
+  $('mExpl').value='ru';$('mExpl').dispatchEvent(new w.Event('change'));
+  click(d.body);ok($('menuPanel').hidden,'меню закрывается нажатием вне его');
   // Перевод обычным выделением текста
   const selectRange=(a,b)=>{const r=d.createRange();r.setStart(a.firstChild,1);r.setEnd(b.firstChild,Math.max(1,b.textContent.length-1));const s=w.getSelection();s.removeAllRanges();s.addRange(r);d.dispatchEvent(new w.Event('selectionchange'))};
   const sg=[...d.querySelectorAll('#body .w')];const W=(t,from=0)=>sg.slice(from).find(e=>e.textContent===t);

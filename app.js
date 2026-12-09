@@ -436,8 +436,19 @@
 
   // Настройки — единственное место ввода ключей.
   const dialog=$('settingsDialog'),form=$('settingsForm');
-  function showSettings(){const c=ShelfStorage.config();Object.keys(ShelfStorage.defaults).forEach(k=>form.elements.namedItem(k).value=c[k]);if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');}
-  function formConfig(){const c={};Object.keys(ShelfStorage.defaults).forEach(k=>c[k]=form.elements.namedItem(k).value.trim());return c;}
+  function showSettings(){closeMenu();const c=ShelfStorage.config();Object.keys(ShelfStorage.defaults).forEach(k=>{const el=form.elements.namedItem(k);if(el)el.value=c[k]});if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');}
+  function formConfig(){const cur0=ShelfStorage.config(),c={};Object.keys(ShelfStorage.defaults).forEach(k=>{const el=form.elements.namedItem(k);c[k]=el?el.value.trim():cur0[k]});return c;}
+  // ---- Верхняя полоса: меню ☰ и скрытие меток ----
+  const menu=$('menuPanel');
+  function closeMenu(){menu.hidden=true;$('menuOpen').setAttribute('aria-expanded','false')}
+  $('menuOpen').onclick=e=>{e.stopPropagation();const open=menu.hidden;menu.hidden=!open;$('menuOpen').setAttribute('aria-expanded',String(open));if(open){$('mMarks').checked=!document.body.classList.contains('nomarks');$('mExpl').value=ShelfStorage.config().readerExpl||'ru';}};
+  document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('#menuPanel,#menuOpen'))closeMenu()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden)closeMenu()});
+  function setMarks(show){document.body.classList.toggle('nomarks',!show);$('marksToggle').setAttribute('aria-pressed',String(!show));$('marksToggle').setAttribute('aria-label',show?'Скрыть метки в тексте':'Показать метки в тексте');$('mMarks').checked=show;try{localStorage.setItem('englishShelf.hideMarks',show?'0':'1')}catch(_){}}
+  try{setMarks(localStorage.getItem('englishShelf.hideMarks')!=='1')}catch(_){setMarks(true)}
+  $('marksToggle').onclick=()=>setMarks(document.body.classList.contains('nomarks'));
+  $('mMarks').onchange=e=>setMarks(e.target.checked);
+  $('mExpl').onchange=e=>{try{const c=ShelfStorage.config();c.readerExpl=e.target.value;localStorage.setItem(ShelfStorage.CONFIG,JSON.stringify(c));if(store&&store.cfg)store.cfg.readerExpl=e.target.value;}catch(_){}};
   function validate(c){if(!/^[A-Za-z0-9-]+$/.test(c.owner)||!/^[A-Za-z0-9_.-]+$/.test(c.repo)||!c.branch||!c.token)throw new Error('Укажи пользователя, репозиторий, ветку и токен GitHub.');if(!/^[A-Za-z0-9_.-]+$/.test(c.model))throw new Error('Проверь имя модели Gemini.');if(c.groqModel&&!/^[A-Za-z0-9_.\/-]+$/.test(c.groqModel))throw new Error('Проверь имя модели Groq.');}
   $('settingsOpen').onclick=showSettings;$('settingsClose').onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
   form.onsubmit=e=>{e.preventDefault();try{const c=formConfig();validate(c);localStorage.setItem(ShelfStorage.CONFIG,JSON.stringify(c));store?.stop();location.reload();}catch(e){$('settingsStatus').textContent=e.message||'Не удалось сохранить настройки.';}};

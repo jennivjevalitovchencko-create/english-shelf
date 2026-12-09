@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 input,select,textarea{font-size:16px}
 input{width:100%;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px}
-.settings-gear{margin-left:auto;min-height:44px}
+
 dialog{max-width:620px;width:calc(100% - 24px);max-height:calc(100dvh - 40px);padding:20px;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:16px;overflow:auto}
 dialog::backdrop{background:#0009}
 dialog form{display:flex;flex-direction:column;gap:14px}
@@ -16,7 +16,7 @@ dialog a{color:var(--accent)}
 #settingsDialog::backdrop{background:rgba(0,0,0,.65)}
 #settingsForm{display:flex;flex-direction:column;gap:14px}#settingsForm label{display:flex;flex-direction:column;gap:6px}
 #settingsForm input{box-sizing:border-box;width:100%;min-height:44px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:16px}
-#settingsDialog a{color:var(--accent)}.settings-gear{margin-left:auto;min-height:44px}#cancelPhrase{margin-top:8px}#newTitle,textarea{font-size:16px}
+#settingsDialog a{color:var(--accent)}#cancelPhrase{margin-top:8px}#newTitle,textarea{font-size:16px}
 
 /* Перевод выделения (Gemini) */
 article{-webkit-user-select:text;user-select:text}
@@ -88,3 +88,26 @@ body.mode-cards #textPick,body.mode-cards #title,body.mode-cards #doneBadge,body
 
 #sheet.ru-collapsed #sTr,#sheet.ru-collapsed #sMeans{display:none!important}
 #defBox .ai-pos{color:var(--muted);font-size:14px}#defBox b{color:var(--fg)}
+
+/* Верхняя полоса: слева Чтение | Карточки, справа 👁 (метки) и ☰ (меню). Всегда сверху. */
+.topbar{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:6px;background:var(--bg);padding:calc(6px + env(safe-area-inset-top,0px)) 0 6px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.topbar .tabs{flex:1 1 auto;margin:0;min-width:0}
+.topbar .tab{min-height:40px;font-size:15px;white-space:nowrap;padding:0 8px;overflow:hidden;text-overflow:ellipsis}
+.tb-right{display:flex;gap:2px;flex:none}
+.tb-btn{width:44px;height:44px}
+.tb-btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#marksToggle .eye-x{display:none}
+body.nomarks #marksToggle .eye-x{display:inline}body.nomarks #marksToggle{color:var(--muted)}
+body.mode-cards #marksToggle{display:none}
+.menu{position:absolute;right:0;top:100%;margin-top:4px;width:min(340px,100%);background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:15px;z-index:9}
+.menu[hidden]{display:none}
+.menu-h{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.menu .chk{display:flex!important;flex-direction:row!important;justify-content:flex-start;gap:10px;align-items:center;min-height:36px;text-align:left}
+.menu .chk input{width:20px;height:20px;flex:none;margin:0}
+.menu-sel{display:flex;flex-direction:column;gap:4px}
+.menu select{font:inherit;font-size:15px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.menu .btn{min-height:44px;text-align:left}
+/* Скрыть все метки в тексте */
+body.nomarks #body .w:not(.sel){background:none!important;border-bottom-color:transparent!important}
+body.nomarks #body .w.s-active:not(.sel){border-bottom:2px solid transparent!important}
+body.nomarks .legend{display:none}
