@@ -2,7 +2,7 @@
 <title>English Shelf</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="extras.css?v=20261208i">
+<link rel="stylesheet" href="extras.css?v=20261209a">
 <style>
 /* Layout: one reading column, sticky status bar, bottom sheet for word actions */
 :root{
@@ -241,6 +241,8 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
     <div class="sh-mid" id="sMid">
       <button type="button" class="phchip" id="phChip" hidden></button>
       <div class="aibox" id="aiBox" hidden role="status" aria-live="polite"></div>
+      <div class="aibox" id="defBox" hidden aria-live="polite"></div>
+      <button type="button" class="phchip" id="ruToggle" hidden><span>Перевод на русский</span><span aria-hidden="true">›</span></button>
       <div id="sAdj" hidden></div>
       <div class="tr" id="sTr"></div>
       <div id="sMeans" role="group" aria-label="Значения"></div>
@@ -289,6 +291,7 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <label>Ветка<input name="branch" value="main" required autocapitalize="none" spellcheck="false"></label>
 <label>Токен GitHub<input name="token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <label>Ключ Groq (быстрый перевод, первым)<input name="groqKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Пояснение слова в тексте <select name="readerExpl"><option value="ru">русский перевод</option><option value="en">на английском (перевод на русский — по кнопке)</option><option value="both">английское пояснение + русский перевод</option></select></label>
 <label>Модель Groq<input name="groqModel" autocapitalize="none" spellcheck="false"></label>
 <label>Ключ Gemini<input name="geminiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
 <label>Модель Gemini<input name="model" required autocapitalize="none" spellcheck="false"></label>
@@ -296,4 +299,4 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <p id="settingsStatus" class="status" role="status" style="white-space:pre-wrap"></p><p class="note">Проверка подключается к GitHub и делает один короткий настоящий запрос к Gemini. Если что-то не так, покажет точную ошибку.</p>
 <a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
 <script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
-<script src="dictionaries.js?v=20261208i"></script><script src="audio-map.js?v=20261208i"></script><script src="storage.js?v=20261208i"></script><script src="translations.js?v=20261208i"></script><script src="vendor/ts-fsrs.umd.js?v=20261208i"></script><script src="cards.js?v=20261208i"></script><script src="app.js?v=20261208i"></script></body></html>
+<script src="dictionaries.js?v=20261209a"></script><script src="audio-map.js?v=20261209a"></script><script src="storage.js?v=20261209a"></script><script src="translations.js?v=20261209a"></script><script src="vendor/ts-fsrs.umd.js?v=20261209a"></script><script src="cards.js?v=20261209a"></script><script src="app.js?v=20261209a"></script></body></html>

@@ -170,10 +170,21 @@
     const tr=g?g.ru:dt; const hasM=showMeans(tr); $('sTr').hidden=hasM;
     if(!hasM)$('sTr').innerHTML=tr?fmtAll(tr):'<span class="kind">Перевода пока нет. Отметь «Не знаю», и Claude добавит перевод.</span>';
     showForms(ir,form); showAdj(ir,form); updHint(); updCur();
+    showDef(selKey);
     const sh=$('sheet'); sh.style.transform=''; sh.style.transition=''; $('scrim').hidden=!!opts.noScrim; sh.hidden=false; $('sMid').scrollTop=0;
     // Слово внутри фразового глагола или сохранённой фразы: рамка вокруг всей фразы.
     if(el.dataset.grp)drawFrames(grpEls,el.style.getPropertyValue('--group-color'));
     else if(el.dataset.phrase){const parts=phraseParts(el);drawFrames(parts,el.style.getPropertyValue('--group-color'));const ch=$('phChip');ch.hidden=false;ch.innerHTML='<span>Во фразе: <b>'+esc(rangeText(parts[0],parts.at(-1)))+'</b></span><span aria-hidden="true">›</span>';ch.onclick=()=>openSavedPhrase(el);}
+  }
+  // Пояснение слова на английском в окне слова (отдельная настройка читалки, как на карточках).
+  function showDef(key){
+    const c=store&&store.cfg,mode=(c&&c.readerExpl)||'ru';if(mode==='ru'||!(c.groqKey||c.geminiKey)||!key)return;
+    const box=$('defBox'),tg=$('ruToggle'),rev=sheetRequest;box.hidden=false;box.innerHTML='<div class="ai-wait">Готовлю пояснение…</div>';
+    if(mode==='en'){$('sheet').classList.add('ru-collapsed');tg.hidden=false;tg.onclick=()=>{$('sheet').classList.remove('ru-collapsed');tg.hidden=true;};}
+    const hl=t=>esc(t).replace(/[A-Za-z]+(?:['’][A-Za-z]+)?/g,w=>{const k=keyOf(w);return (k===key||key.split(' ').includes(w.toLowerCase()))?'<b>'+w+'</b>':w});
+    ShelfTranslations.define(store,translations,key,fullCtx).then(d=>{if(rev!==sheetRequest)return;
+      box.innerHTML='<div class="ai-main">'+(d.pos?'<i class="ai-pos">'+esc(d.pos)+'</i> ':'')+hl(d.definition)+'</div>'+(d.examples&&d.examples.length?'<ul>'+d.examples.map(x=>'<li>'+hl(x)+'</li>').join('')+'</ul>':'');})
+    .catch(e=>{if(rev!==sheetRequest)return;box.innerHTML='<div class="ai-err">Пояснение не получилось: '+esc(e.message||'ошибка')+'</div>';$('sheet').classList.remove('ru-collapsed');tg.hidden=true;});
   }
   function curMark(){return marks[selKey]||MK[selKey]||{}}
   const SLBL={unknown:'не знаю',passive:'вроде знаю',active:'знаю пассивно',known:'знаю'};
@@ -347,7 +358,7 @@
   }
   function phraseParts(el){return [...el.closest('p').querySelectorAll('.w')].filter(w=>w.dataset.phraseGroup===el.dataset.phraseGroup)}
   function openSavedPhrase(el){const chosen=phraseParts(el);openPhrase(chosen,rangeText(chosen[0],chosen.at(-1)),el.dataset.phrase);}
-  function resetExtras(){const b=$('aiBox');b.hidden=true;b.innerHTML='';$('phChip').hidden=true;$('phChip').onclick=null;$('sheet').classList.remove('nomark');}
+  function resetExtras(){const db=$('defBox');db.hidden=true;db.innerHTML='';$('ruToggle').hidden=true;$('sheet').classList.remove('ru-collapsed');const b=$('aiBox');b.hidden=true;b.innerHTML='';$('phChip').hidden=true;$('phChip').onclick=null;$('sheet').classList.remove('nomark');}
   // Рамки: по одной на каждый непрерывный кусок фразы, по строкам (getClientRects).
   function clearFrames(){document.querySelectorAll('.phframe').forEach(f=>f.remove());document.querySelectorAll('.w.inph').forEach(w=>w.classList.remove('inph'))}
   function drawFrames(parts,color){

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const CONFIG = 'englishShelf.config.v1';
-  const defaults = {owner:'', repo:'english-shelf-data', branch:'main', token:'', geminiKey:'', model:'gemini-3.8-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile'};
+  const defaults = {owner:'', repo:'english-shelf-data', branch:'main', token:'', geminiKey:'', model:'gemini-3.8-flash', groqKey:'', groqModel:'llama-3.3-70b-versatile', readerExpl:'ru'};
   function config(ls=localStorage) { try { return {...defaults,...JSON.parse(ls.getItem(CONFIG)||'{}')}; } catch (_) { return {...defaults}; } }
   function newer(a,b) { return !a || Number(b.t||0)>=Number(a.t||0) ? b : a; }
   function merge(path,a,b) {

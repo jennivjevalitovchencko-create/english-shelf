@@ -85,3 +85,6 @@ body.mode-cards #textPick,body.mode-cards #title,body.mode-cards #doneBadge,body
 .cd-def{font-size:17px;line-height:1.5;margin:4px 0 10px}.cd-def i{color:var(--muted);font-size:14px}
 .cd-def ul{margin:6px 0 0;padding-left:18px;font-size:15px;color:var(--muted)}.cd-def .cw{color:var(--fg)}
 .cd-rutr{margin-top:6px;font-size:15px}.cd-rutr summary{cursor:pointer;color:var(--accent);min-height:32px}
+
+#sheet.ru-collapsed #sTr,#sheet.ru-collapsed #sMeans{display:none!important}
+#defBox .ai-pos{color:var(--muted);font-size:14px}#defBox b{color:var(--fg)}
