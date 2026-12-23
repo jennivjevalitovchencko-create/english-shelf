@@ -60,3 +60,8 @@ test('полный новый текст из durable очереди откры�
  const ls=new MemoryStorage(),server=api(),first=new Store(cfg,{storage:ls,fetch:server.fetch});first.enqueue('texts/new.json',{id:'new',title:'Новый',paragraphs:['Pending text.']});first.stop();
  const second=new Store(cfg,{storage:ls,fetch:server.fetch});const text=await second.read('texts/new.json');assert.equal(text.paragraphs[0],'Pending text.');assert.equal(server.puts.length,0);second.stop();
 });
+
+test('полка: по каждой книге побеждает более свежее решение',()=>{
+  const m=require('../storage.js').merge('state/books.json',{a:{hidden:true,t:5},b:{hidden:true,t:9}},{a:{hidden:false,t:7},b:{hidden:false,t:8},c:{hidden:true,t:1}});
+  assert.deepEqual(m,{a:{hidden:false,t:7},b:{hidden:true,t:9},c:{hidden:true,t:1}});
+});

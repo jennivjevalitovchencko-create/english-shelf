@@ -231,6 +231,30 @@ const lastWrite=()=>writes[writes.length-1];
   const rl=Object.values(pendingPath('revlog.json')||{});ok(rl.length>=1&&rl.some(e=>e.r===3&&e.type===0&&e.ms>=0)&&rl.some(e=>e.undone),'журнал ответов: запись и отметка отмены');
   // знаю → уходит из колоды
   click($('tabRead'));await sleep(100);ok(!d.body.classList.contains('mode-cards'),'назад к чтению');
+  // Полка: скрыть / показать книги. Отдельная сессия с двумя книгами.
+  {
+    const keep={i:files['texts/index.json'],p:files['state/pos.json']};
+    files['texts/index.json']=[{id:'t01',title:'Проверка',order:1,read:true},{id:'t02',title:'Часть 2',order:2,read:true},{id:'u1799900000001',title:'Test Book 1. One',order:3},{id:'u1799900000002',title:'Test Book 2. Two',order:4}];
+    files['texts/u1799900000001.json']={id:'u1799900000001',title:'Test Book 1. One',paragraphs:['The first part.'],questions:[],glossary:{}};
+    files['state/pos.json']={text:'t01',para:0,t:Date.now()+1e6};
+    const sess=async()=>{const x=new JSDOM(html,domOptions);await sleep(250);return x};
+    const opts=x=>[...x.window.document.getElementById('textPick').options].map(o=>o.value).join(',');
+    const flip=(x,code)=>{const i=[...x.window.document.querySelectorAll('#booksList input')].find(e=>e.dataset.code===code);i.checked=!i.checked;i.dispatchEvent(new x.window.Event('change',{bubbles:true}))};
+    let b=await sess(),bd=b.window.document;bd.getElementById('booksOpen').click();
+    ok([...bd.querySelectorAll('#booksList b')].map(e=>e.textContent).join('|')==='Короткие тексты|Test Book','полка: книги сгруппированы и названы');
+    ok(/прочитано 2 из 2/.test(bd.getElementById('booksList').textContent)&&/прочитано 0 из 2/.test(bd.getElementById('booksList').textContent),'полка: виден прогресс');
+    flip(b,'u17999000000');ok(opts(b)==='t01,t02','скрытая книга исчезла из списка: '+opts(b));
+    const q=()=>JSON.parse(b.window.localStorage.getItem('englishShelf.outbox.v1:tester%2Fenglish-shelf-data%2Fmain')||'{}')['state/books.json'];
+    ok(q()?.data.u17999000000.hidden===true,'решение попало в очередь сохранения');
+    flip(b,'u17999000000');ok(opts(b).includes('u1799900000001')&&q().data.u17999000000.hidden===false,'книга вернулась в список');
+    flip(b,'t');ok(opts(b)==='t01,u1799900000001,u1799900000002','открытый текст остаётся в списке, пока не выбран другой: '+opts(b));
+    bd.getElementById('booksAll').click();ok(opts(b).split(',').length===4,'«Показать все» возвращает всё');b.window.close();
+    files['state/books.json']={t:{hidden:true,t:5}};
+    b=await sess();ok(opts(b)==='u1799900000001,u1799900000002'&&/Test Book/.test(b.window.document.getElementById('title').textContent),'после перезапуска скрытая книга не открывается сама: '+opts(b));b.window.close();
+    files['state/books.json']={t:{hidden:true,t:5},u17999000000:{hidden:true,t:5}};
+    b=await sess();ok(/Проверка/.test(b.window.document.getElementById('title').textContent)&&!!b.window.document.querySelector('#body .w'),'если скрыто всё, читалка не ломается');b.window.close();
+    delete files['state/books.json'];files['texts/index.json']=keep.i;files['state/pos.json']=keep.p;
+  }
   // Отдельная сессия с действительно пустым начальным index.
   dom.window.close();files['texts/index.json']=[];files['state/pos.json']=null;
   const emptyDom=new JSDOM(html,domOptions);await sleep(100);const ed=emptyDom.window.document;

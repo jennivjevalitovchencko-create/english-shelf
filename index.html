@@ -2,7 +2,7 @@
 <title>English Shelf</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="extras.css?v=20261209b">
+<link rel="stylesheet" href="extras.css?v=20261223a">
 <style>
 /* Layout: one reading column, sticky status bar, bottom sheet for word actions */
 :root{
@@ -152,6 +152,8 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
       <div class="menu-h">Отображение</div>
       <label class="chk"><input type="checkbox" id="mMarks"> Показывать метки слов в тексте</label>
       <label class="menu-sel">Пояснение слова в тексте<select id="mExpl"><option value="ru">русский перевод</option><option value="en">на английском (перевод на русский — по кнопке)</option><option value="both">английское пояснение + русский перевод</option></select></label>
+      <div class="menu-h">Книги</div>
+      <button id="booksOpen" class="btn" type="button">📚 Показать / скрыть книги</button>
       <div class="menu-h">Подключение</div>
       <button id="settingsOpen" class="btn" type="button">⚙ Ключи и подключение (GitHub, Groq, Gemini)</button>
     </div>
@@ -296,6 +298,13 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 </div>
 
 
+<dialog id="booksDialog" aria-labelledby="booksTitle">
+<div class="bk-h"><h2 id="booksTitle">Книги на полке</h2><button id="booksClose" class="btn" type="button">Готово</button></div>
+<p class="note">Выключенная книга исчезает из списка текстов. Сама книга, отметки, карточки и прочитанное сохраняются — включи её, и она вернётся.</p>
+<div id="booksSum" class="status"></div>
+<div id="booksList"></div>
+<div class="row"><button id="booksDone" class="btn" type="button">Скрыть прочитанные</button><button id="booksAll" class="btn" type="button">Показать все</button></div>
+<p id="booksMsg" class="status" role="status"></p></dialog>
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
 <form id="settingsForm"><h2 id="settingsTitle">Настройки</h2>
 <p class="note">Ключи хранятся только в localStorage этого браузера на телефоне. Отправляются только GitHub и Google для подключения. Не вставляй их в файлы репозитория.</p>
@@ -311,4 +320,4 @@ textarea{background:var(--paper);border:1px solid var(--line);border-radius:8px;
 <p id="settingsStatus" class="status" role="status" style="white-space:pre-wrap"></p><p class="note">Проверка подключается к GitHub и делает один короткий настоящий запрос к Gemini. Если что-то не так, покажет точную ошибку.</p>
 <a href="SETUP.md" target="_blank" rel="noopener">Инструкция по настройке</a></form></dialog>
 <script type="text/plain" id="lemCsv"></script><script type="text/plain" id="irrCsv"></script><script type="text/plain" id="dictCsv"></script>
-<script src="dictionaries.js?v=20261209b"></script><script src="audio-map.js?v=20261209b"></script><script src="storage.js?v=20261209b"></script><script src="translations.js?v=20261209b"></script><script src="vendor/ts-fsrs.umd.js?v=20261209b"></script><script src="cards.js?v=20261209b"></script><script src="app.js?v=20261209b"></script></body></html>
+<script src="dictionaries.js?v=20261223a"></script><script src="audio-map.js?v=20261223a"></script><script src="storage.js?v=20261223a"></script><script src="translations.js?v=20261223a"></script><script src="vendor/ts-fsrs.umd.js?v=20261223a"></script><script src="cards.js?v=20261223a"></script><script src="app.js?v=20261223a"></script></body></html>

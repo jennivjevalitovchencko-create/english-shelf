@@ -24,6 +24,8 @@
       const sa=a&&a.settings,sb=b&&b.settings;return {cards,settings:sb?newer(sa,sb):(sa||{})};
     }
     if(path==='state/pos.json') return newer(a,b);
+    // Полка: {<код книги>:{hidden,t}} — по каждой книге побеждает более свежее решение.
+    if(path==='state/books.json') {const out={...(a||{})}; Object.entries(b||{}).forEach(([k,v])=>out[k]=newer(out[k],v)); return out;}
     if(path.startsWith('answers/')) return newer(a,b);
     return {...(a||{}),...(b||{})};
   }

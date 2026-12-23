@@ -91,8 +91,10 @@
 
   function renderPicker(){
     const p=$('textPick'); p.innerHTML='';
-    texts.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=(answers[t.id]||t.read||t.checked?'✓ ':'')+t.title;p.appendChild(o)});
-    p.hidden = texts.length<2;
+    // Скрытые книги в список не попадают; открытый сейчас текст остаётся, пока не выбран другой.
+    const list=texts.filter(t=>!isHidden(t)||(cur&&t.id===cur.id));
+    list.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=(answers[t.id]||t.read||t.checked?'✓ ':'')+t.title;p.appendChild(o)});
+    p.hidden = list.length<2;
     if(cur) p.value=cur.id;
   }
 
@@ -119,6 +121,19 @@
   }
 
   function bookOf(t){return /^u\d{13}$/.test(t.id)?t.id.slice(0,12):/^t\d+$/.test(t.id)?'t':t.id}
+  // ---- Полка: какие книги показывать в списке (state/books.json, синхронизируется) ----
+  let BOOKS={};
+  function isHidden(t){const b=BOOKS[bookOf(t)];return !!(b&&b.hidden)}
+  function bookList(){const m=new Map();texts.forEach(t=>{const k=bookOf(t);if(!m.has(k))m.set(k,[]);m.get(k).push(t)});
+    return [...m].map(([code,arr])=>{const f=String(arr[0].title||'').trim();
+      const name=code==='t'?'Короткие тексты':arr.length>1?(f.replace(/\s+\d+\.\s.*$/,'')||f):f;
+      return {code,name,n:arr.length,done:arr.filter(t=>t.read||t.checked||answers[t.id]).length,hidden:isHidden(arr[0]),open:!!cur&&bookOf(cur)===code}})}
+  function setHidden(codes,hidden){const t=Date.now(),patch={};codes.forEach(c=>{patch[c]={hidden,t}});
+    store.enqueue('state/books.json',patch);Object.assign(BOOKS,patch);renderPicker()}
+  function renderBooks(){const bs=bookList();
+    $('booksList').innerHTML=bs.map(b=>`<label class="bk"><span class="bk-t"><b>${esc(b.name||'Без названия')}</b><small>${b.n>1?`прочитано ${b.done} из ${b.n}`:b.done?'прочитано':'не прочитано'}${b.open?' · открыта сейчас':''}</small></span><input type="checkbox" role="switch" class="sw-in" data-code="${esc(b.code)}"${b.hidden?'':' checked'}></label>`).join('')||'<div class="note">Пока нет книг.</div>';
+    const h=bs.filter(b=>b.hidden).length;$('booksSum').textContent=bs.length?`На полке: ${bs.length-h} · скрыто: ${h}`:''}
+  function booksError(e){$('booksMsg').textContent=e.message||'Не удалось сохранить.'}
   function bookInfo(){const b=bookOf(cur), arr=texts.filter(t=>bookOf(t)===b); return {arr,i:arr.findIndex(t=>t.id===cur.id)+1,n:arr.length}}
   function renderNext(){let nv=$('nextNav'); if(!nv){nv=document.createElement('div'); nv.id='nextNav'; nv.style.cssText='margin:18px 0 8px'; const rb=$('restBox'); rb.parentNode.insertBefore(nv,rb.nextSibling)}
     const bk=bookInfo(); const nx=bk.i>0&&bk.i<bk.n?bk.arr[bk.i]:null;
@@ -449,6 +464,14 @@
   $('marksToggle').onclick=()=>setMarks(document.body.classList.contains('nomarks'));
   $('mMarks').onchange=e=>setMarks(e.target.checked);
   $('mExpl').onchange=e=>{try{const c=ShelfStorage.config();c.readerExpl=e.target.value;localStorage.setItem(ShelfStorage.CONFIG,JSON.stringify(c));if(store&&store.cfg)store.cfg.readerExpl=e.target.value;}catch(_){}};
+  const bdlg=$('booksDialog');
+  $('booksOpen').onclick=()=>{closeMenu();if(!store||!texts.length){$('dbStatus').textContent='Список книг появится, когда загрузится библиотека.';return}$('booksMsg').textContent='';renderBooks();if(bdlg.showModal)bdlg.showModal();else bdlg.setAttribute('open','')};
+  $('booksClose').onclick=()=>bdlg.close?bdlg.close():bdlg.removeAttribute('open');
+  $('booksList').onchange=e=>{const el=e.target.closest('input[data-code]');if(!el)return;$('booksMsg').textContent='';try{setHidden([el.dataset.code],!el.checked)}catch(err){booksError(err)}
+    const code=el.dataset.code;renderBooks();[...$('booksList').querySelectorAll('input')].find(i=>i.dataset.code===code)?.focus({preventScroll:true})};
+  $('booksDone').onclick=()=>{const c=bookList().filter(b=>b.done===b.n&&!b.hidden&&!b.open).map(b=>b.code);if(!c.length){$('booksMsg').textContent='Полностью прочитанных книг на полке нет.';return}
+    try{setHidden(c,true);$('booksMsg').textContent='Скрыто прочитанных: '+c.length+'.'}catch(err){booksError(err)}renderBooks()};
+  $('booksAll').onclick=()=>{const c=bookList().filter(b=>b.hidden).map(b=>b.code);$('booksMsg').textContent='';if(c.length)try{setHidden(c,false)}catch(err){booksError(err)}renderBooks()};
   function validate(c){if(!/^[A-Za-z0-9-]+$/.test(c.owner)||!/^[A-Za-z0-9_.-]+$/.test(c.repo)||!c.branch||!c.token)throw new Error('Укажи пользователя, репозиторий, ветку и токен GitHub.');if(!/^[A-Za-z0-9_.-]+$/.test(c.model))throw new Error('Проверь имя модели Gemini.');if(c.groqModel&&!/^[A-Za-z0-9_.\/-]+$/.test(c.groqModel))throw new Error('Проверь имя модели Groq.');}
   $('settingsOpen').onclick=showSettings;$('settingsClose').onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
   form.onsubmit=e=>{e.preventDefault();try{const c=formConfig();validate(c);localStorage.setItem(ShelfStorage.CONFIG,JSON.stringify(c));store?.stop();location.reload();}catch(e){$('settingsStatus').textContent=e.message||'Не удалось сохранить настройки.';}};
@@ -507,16 +530,16 @@
   (async()=>{
     if(!cfg.token||!cfg.owner){$('title').textContent='English Shelf';['addBox','expBox','textPick','stats'].forEach(id=>$(id).hidden=true);$('body').innerHTML='<div class="empty">Введи ключи в настройках ⚙, чтобы открыть свою библиотеку.</div>';return;}
     try{
-      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!hasSel())render();}if(path==='translations.json')Object.assign(translations,value);if(path==='cards.json')ShelfCards.synced(value);if(path==='revlog.json')ShelfCards.syncedLog(value);if(path==='marks.json')ShelfCards.badge();}});
+      store=new ShelfStorage.Store(cfg,{autostart:false,onStatus:syncStatus,onSynced:(path,value)=>{if(path==='marks.json'){marks=ShelfStorage.merge(path,value,store.pending[path]?.data).words;rebuildMK();if(cur&&$('sheet').hidden&&!hasSel())render();}if(path==='translations.json')Object.assign(translations,value);if(path==='state/books.json'){BOOKS=ShelfStorage.merge(path,value,store.pending[path]?.data);renderPicker();if(bdlg.open)renderBooks();}if(path==='cards.json')ShelfCards.synced(value);if(path==='revlog.json')ShelfCards.syncedLog(value);if(path==='marks.json')ShelfCards.badge();}});
       db={doc:path=>({set:value=>writeDoc(path,value),update:value=>writeDoc(path,value)})};
       const repo=await store.request(store.url());if(!repo.private)throw new Error('Репозиторий данных должен быть приватным. Измени видимость в GitHub.');
       store.resume();
-      const [index,marksFile,pos,cache,cardsFile,revFile]=await Promise.all([store.read('texts/index.json'),store.read('marks.json',true),store.read('state/pos.json',true),store.read('translations.json',true),store.read('cards.json',true),store.read('revlog.json',true)]);
+      const [index,marksFile,pos,cache,cardsFile,revFile,booksFile]=await Promise.all([store.read('texts/index.json'),store.read('marks.json',true),store.read('state/pos.json',true),store.read('translations.json',true),store.read('cards.json',true),store.read('revlog.json',true),store.read('state/books.json',true)]);
       if(!Array.isArray(index))throw new Error('В texts/index.json должен быть список текстов.');
-      texts=index.sort((a,b)=>(a.order||0)-(b.order||0));marks=marksFile?.words||{};rebuildMK();translations=cache||{};ShelfCards.init(cardsApi,cardsFile,revFile);
+      texts=index.sort((a,b)=>(a.order||0)-(b.order||0));marks=marksFile?.words||{};rebuildMK();translations=cache||{};BOOKS=booksFile||{};ShelfCards.init(cardsApi,cardsFile,revFile);
       const local=lsGet();POS=pos&&local?((local.t||0)>(pos.t||0)?local:pos):(pos||local);
       if(!texts.length){$('title').textContent='Пока нет текстов';$('body').innerHTML='<div class="empty">Добавь свой текст ниже или импортируй экспорт в приватный репозиторий.</div>';return;}
-      const saved=POS&&texts.find(t=>t.id===POS.text),first=saved||texts.find(t=>!t.read&&!t.checked)||texts[0];
+      const shown=texts.filter(t=>!isHidden(t)),saved=POS&&(shown.length?shown:texts).find(t=>t.id===POS.text),first=saved||shown.find(t=>!t.read&&!t.checked)||shown[0]||texts[0];
       await openText(first.id);restored=true;requestAnimationFrame(()=>setTimeout(()=>goPara(saved?POS.para:0),50));
       try{if(localStorage.getItem('englishShelf.mode')==='cards')setMode(true);}catch(_){}
       window.addEventListener('online',()=>store.schedule());
