@@ -156,7 +156,7 @@
     Object.entries(cur.glossary||{}).forEach(([k,g])=>{if(g.kind==='learning')learn++;else if(g.kind==='new')nw++});
     all.forEach(k=>{const s=statusOf(k); if(s==='active')act++; else if(s==='unknown')unk++; else if(s==='known')kn++; else if(s==='passive')pas++; else if(!gl.has(k))none++});
     $('stats').innerHTML=`<span>Учу: <b>${learn}</b></span><span>Новых: <b>${nw}</b></span><span>Не знаю: <b>${unk}</b></span><span>Знаю пассивно: <b>${act}</b></span><span>Вроде знаю: <b>${pas}</b></span><span>Знаю: <b>${kn}</b></span><span>Без отметки: <b>${none}</b></span>`;
-    $('statsEnd').innerHTML=[['Знаю',kn,'known'],['Знаю пассивно',act,'active'],['Вроде знаю',pas,'passive'],['Не знаю',unk,'unknown'],['Без отметки',none,'none']].map(([t,n,s])=>`<span>${t}<b class="st-${s}">${n}</b></span>`).join('');
+    $('statsEnd').innerHTML=$('stats').innerHTML; // внизу — точная копия верхней строки
     restArmed=false; $('restBtn').textContent='Все остальные слова в тексте я знаю';
   }
 

@@ -127,10 +127,8 @@ body.nomarks .legend{display:none}
 @media (prefers-reduced-motion:reduce){.sw-in,.sw-in::after{transition:none}}
 /* Окна (полка, настройки) — ниже строки состояния: iOS размывает всё, что попадает под неё и ещё ~25px ниже */
 dialog,#settingsDialog,#booksDialog{margin:calc(env(safe-area-inset-top,0px) + 36px) auto auto;max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 52px)}
-/* Итог по словам под кнопкой «Все остальные слова…» (25.12.2026) */
-#statsEnd{width:100%;margin-top:14px;padding:4px 14px;border:1px solid var(--line);border-radius:12px;font-size:15px}
-#statsEnd span{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
-#statsEnd span:last-child{border-bottom:0}
+/* Копия строки со счётчиками под кнопкой «Все остальные слова…» */
+#statsEnd{width:100%;margin-top:10px}
 /* Слова фразы в заголовке окна: каждое в рамке, можно открыть отдельно (26.12.2026) */
 .word .hw{font:inherit;color:inherit;background:transparent;border:2px solid var(--accent);border-radius:10px;padding:1px 9px 3px;margin:3px 1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .word .hw:active{background:var(--line)}
