@@ -168,16 +168,19 @@
   }
 
   // ---- Word sheet v2 (27.11.2026): bottom sheet with header, scrollable middle, fixed status grid + big Close ----
-  let selCtx=null, selMeans=[], selForms=[], selTxt='', decided=false, closing=false;
+  let pickedWord='', selCtx=null, selMeans=[], selForms=[], selTxt='', decided=false, closing=false;
   function openSheet(el,opts={}){
     if(closing)return;
     currentAnchor=el;activePhrase=null;sheetRequest++;resetExtras();
     document.querySelectorAll('.w.sel').forEach(e=>e.classList.remove('sel'));
     const grpEls=el.dataset.grp?[...el.closest('p').querySelectorAll('.w')].filter(e=>e.dataset.grp===el.dataset.grp):[el];
-    grpEls.forEach(e=>e.classList.add('sel')); selTxt=grpEls.map(e=>e.textContent).join(' ');
-    selKey=el.dataset.k; const g=(cur.glossary||{})[selKey]; prefetchWord(selKey);
-    const form=el.textContent.toLowerCase().replace(/’/g,"'"); const ir=!g&&IRR[form];
-    $('sWord').textContent=g?(g.show||selKey):ir?el.textContent:(el.dataset.grp||form===selKey?el.textContent:el.textContent+' → '+selKey);
+    // opts.word — открыли отдельное слово внутри размеченной фразы: обычное окно слова, а не фразы.
+    const one=opts.word||'', word=one||el.textContent; pickedWord=one;
+    (one?[el]:grpEls).forEach(e=>e.classList.add('sel')); selTxt=one||grpEls.map(e=>e.textContent).join(' ');
+    selKey=one?keyOf(one):el.dataset.k; let g=(cur.glossary||{})[selKey]; if(one&&g&&g.kind!=='new'&&g.kind!=='learning')g=null; prefetchWord(selKey);
+    const form=word.toLowerCase().replace(/’/g,"'"); const ir=!g&&IRR[form];
+    const head=g?(g.show||selKey):ir?word:((el.dataset.grp&&!one)||form===selKey?word:word+' → '+selKey);
+    if(one)$('sWord').textContent=head; else headWords(head,grpEls);
     const dt=!g&&DICT&&(DICT[form]||DICT[selKey]||(ir&&DICT[ir.base]));
     $('sKind').textContent='Перевод: '+(g?(g.kind==='learning'?'слово из списка «учу сейчас»':g.kind==='phrasal'?'фразовый глагол (части могут стоять в разных местах предложения)':g.kind==='expr'?'устойчивое выражение (переводится целиком)':'новое слово из словарика текста'):dt?'из общего словаря':'перевода пока нет');
     $('sDiag').textContent=(hasVoice(form)||hasVoice(selKey))?'Голос: есть запись этого слова':'Голос: записи этого слова нет, прочитает телефон';
@@ -190,8 +193,31 @@
     const sh=$('sheet'); sh.style.transform=''; sh.style.transition=''; $('scrim').hidden=!!opts.noScrim; sh.hidden=false; $('sMid').scrollTop=0;
     // Слово внутри фразового глагола или сохранённой фразы: рамка вокруг всей фразы.
     if(el.dataset.grp)drawFrames(grpEls,el.style.getPropertyValue('--group-color'));
+    if(opts.back)backChip(opts.back);
+    else if(el.dataset.grp){}
     else if(el.dataset.phrase){const parts=phraseParts(el);drawFrames(parts,el.style.getPropertyValue('--group-color'));const ch=$('phChip');ch.hidden=false;ch.innerHTML='<span>Во фразе: <b>'+esc(rangeText(parts[0],parts.at(-1)))+'</b></span><span aria-hidden="true">›</span>';ch.onclick=()=>openSavedPhrase(el);}
   }
+  // Заголовок фразы: каждое слово в рамке, нажатие открывает именно это слово (26.12.2026).
+  const PLACEHOLDER=new Set(['someone',"someone's",'something','somebody','your','yourself','one',"one's",'…']);
+  function headWords(head,els){
+    const box=$('sWord'), toks=[]; els.forEach(e=>(e.textContent.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)||[]).forEach(w=>toks.push({e,w,used:false})));
+    const words=String(head).split(/\s+/).filter(Boolean);
+    if(toks.length<2||words.length<2||words.length>8){box.textContent=head;return}
+    const low=w=>w.toLowerCase().replace(/’/g,"'").replace(/[^a-z'-]/g,''), base=w=>{const l=low(w);return IRR[l]?IRR[l].base:keyOf(l)};
+    const hit=words.map(w=>{const t=toks.find(t=>!t.used&&low(t.w)===low(w))||toks.find(t=>!t.used&&base(t.w)===base(w)); if(t)t.used=true; return t||null});
+    const phrase=currentPhrase(els,head); box.textContent='';
+    words.forEach((w,i)=>{if(i)box.append(' '); const t=hit[i];
+      if(!t&&(PLACEHOLDER.has(low(w))||!low(w))){box.append(w);return}
+      const b=document.createElement('button'), st=statusOf(keyOf(t?t.w:w)); b.type='button'; b.className='hw'+(st?' hw-'+st:''); b.textContent=w; b.setAttribute('aria-label',w+': открыть это слово'+(st?', отмечено: '+(SLBL[st]||''):''));
+      b.onclick=()=>{if(dragMoved||closing)return; const at=wordIndex((t||toks[0]).e); if(!keepPicked())return; const e=wordAt(at); if(e)openSheet(e,{word:t?t.w:w,back:phrase,noScrim:$('scrim').hidden})}; box.append(b)});
+  }
+  function wordIndex(e){return [...document.querySelectorAll('#body .w')].indexOf(e)}
+  function wordAt(i){return document.querySelectorAll('#body .w')[i]}
+  // Выбранные значения/формы без отметки сохраняются как «Не знаю» — так же, как при закрытии окна.
+  function keepPicked(){return !(selKey&&!decided&&(selMeans.length||selForms.length))||setMark([selKey],'unknown')!==false}
+  function currentPhrase(els,head){const idx=els.map(wordIndex), ph=activePhrase&&{...activePhrase}, ctx=fullCtx, noScrim=()=>$('scrim').hidden;
+    return {text:head,open(){const e=idx.map(wordAt); if(!e[0])return; if(ph)openPhrase(e,ph.text,ph.key,{noScrim:noScrim(),ctx}); else openSheet(e[0],{noScrim:noScrim()})}}}
+  function backChip(b){const ch=$('phChip');ch.hidden=false;ch.innerHTML='<span>‹ Вся фраза: <b>'+esc(b.text)+'</b></span>';ch.onclick=()=>{if(dragMoved||closing)return;if(keepPicked())b.open()}}
   // Пояснение слова на английском в окне слова (отдельная настройка читалки, как на карточках).
   function showDef(key){
     const c=store&&store.cfg,mode=(c&&c.readerExpl)||'ru';if(mode==='ru'||!(c.groqKey||c.geminiKey)||!key)return;
@@ -291,7 +317,7 @@
   $('playAll').onclick=sayAll;
   $('stopAll').onclick=stopSpeak;
   $('rateBtn').onclick=()=>{rate=rate===1?0.8:1; try{AU.playbackRate=rate}catch(e){} $('rateBtn').textContent='Скорость: '+(rate===1?'обычная':'медленная')};
-  $('bSay').onclick=()=>{if(dragMoved||!selKey)return; const s=document.querySelectorAll('.w.sel'); const txt=s.length?[...s].map(e=>e.textContent).join(' '):selTxt; $('sErr').hidden=true; if(!sayWord(selKey,txt)){if(!tts&&!hasWS){$('sErr').textContent='Озвучка недоступна на этом устройстве.'; $('sErr').hidden=false} else speakLines([txt])}};
+  $('bSay').onclick=()=>{if(dragMoved||!selKey)return; const s=document.querySelectorAll('.w.sel'); const txt=pickedWord&&!activePhrase?pickedWord:s.length?[...s].map(e=>e.textContent).join(' '):selTxt; $('sErr').hidden=true; if(!sayWord(selKey,txt)){if(!tts&&!hasWS){$('sErr').textContent='Озвучка недоступна на этом устройстве.'; $('sErr').hidden=false} else speakLines([txt])}};
   $('body').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('w')){e.preventDefault();openSheet(e.target)}});
   function pick(s){if(!selKey||closing)return; decided=true; if(setMark([selKey],s))closeSheet()}
   $('bKnow').onclick=()=>pick('known');
@@ -394,7 +420,7 @@
     if(closing)return;
     document.querySelectorAll('.w.sel').forEach(w=>w.classList.remove('sel'));if(!opts.noScrim)chosen.forEach(w=>w.classList.add('sel'));
     currentAnchor=chosen[0];selKey=key;selTxt=text;activePhrase={key,text};selCtx=ctxOf(chosen[0]);fullCtx=opts.ctx||ctxOf(chosen[0],true)?.ctx||'';selMeans=[];selForms=[];decided=false;sheetRequest++;resetExtras();clearFrames();
-    $('sWord').textContent=text.length>140?text.slice(0,137)+'…':text;$('sForms').hidden=true;$('sAdj').hidden=true;$('sMeans').hidden=true;$('sTr').hidden=true;$('sInfo').hidden=true;$('sErr').hidden=true;
+    pickedWord='';if(text.length>140||chosen.length>6)$('sWord').textContent=text.length>140?text.slice(0,137)+'…':text;else headWords(text,chosen);$('sForms').hidden=true;$('sAdj').hidden=true;$('sMeans').hidden=true;$('sTr').hidden=true;$('sInfo').hidden=true;$('sErr').hidden=true;
     $('sKind').textContent='Фраза: перевод с учётом контекста';$('sDiag').textContent=hasVoice(key)?'Голос: есть запись':'Голос: прочитает телефон';updCur();updHint();
     // Длинный кусок (больше 6 слов) — это не «фраза для словарика»: только перевод, без отметок.
     $('sheet').classList.toggle('nomark',chosen.length>6);

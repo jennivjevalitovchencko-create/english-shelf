@@ -131,3 +131,7 @@ dialog,#settingsDialog,#booksDialog{margin:calc(env(safe-area-inset-top,0px) + 3
 #statsEnd{width:100%;margin-top:14px;padding:4px 14px;border:1px solid var(--line);border-radius:12px;font-size:15px}
 #statsEnd span{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 #statsEnd span:last-child{border-bottom:0}
+/* Слова фразы в заголовке окна: каждое в рамке, можно открыть отдельно (26.12.2026) */
+.word .hw{font:inherit;color:inherit;background:transparent;border:2px solid var(--accent);border-radius:10px;padding:1px 9px 3px;margin:3px 1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.word .hw:active{background:var(--line)}
+.word .hw-known{border-color:var(--c-known)}.word .hw-active{border-color:var(--c-act)}.word .hw-passive{border-color:var(--c-pas)}.word .hw-unknown{border-color:var(--c-unk)}
